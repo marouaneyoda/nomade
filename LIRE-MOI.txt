@@ -1,0 +1,23 @@
+NOMADE 3.4   /   COPIE INDÉPENDANTE
+
+1. Décompressez cette archive dans un dossier que vous souhaitez conserver.
+2. Ouvrez Nomade-Sans-Abonnement.html avec Chrome ou Edge sur ordinateur.
+3. Cliquez sur Lier un dossier et choisissez votre dossier de travail.
+
+Ce fichier fonctionne sans compte ChatGPT, sans serveur Nomade et sans EXE.
+Vous pouvez le copier sur une clé USB ou un autre PC. Le site et les fichiers
+que vous gérez sont distincts. L’archive ne contient aucun document personnel.
+
+Pour retrouver les données à distance, choisissez un dossier privé synchronisé
+sur vos deux PC. Le service de synchronisation reste nécessaire et son quota
+s’applique. Les fichiers stockés uniquement en ligne nécessitent Internet.
+Les suppressions peuvent aussi être synchronisées. Gardez une sauvegarde séparée.
+La corbeille se trouve dans le dossier lié. Les favoris sont propres à la session.
+
+Hébergement facultatif
+Le sous-dossier Site contient les ressources de la version web 3.3. Pour les boutons en toutes lettres, utilisez le fichier autonome 3.4.
+Un hébergeur statique HTTPS peut servir ces fichiers à la racine d’un domaine.
+Configurez un accès privé si vous souhaitez réserver le site à votre compte.
+Ne déposez aucun document personnel dans le dossier à publier.
+Pour travailler hors ligne, utilisez le fichier autonome à côté de ce guide.
+
