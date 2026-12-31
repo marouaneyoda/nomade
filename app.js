@@ -87,7 +87,7 @@ function bar51(){
  const info=document.createElement('div');info.className='syncText';
  const name=attached51?'Suivi local · '+root.name:root?'Dossier temporaire · '+root.name:saved51?'Dossier mémorisé · '+saved51.handle.name:'Suivi local';
  const label=document.createElement('strong');label.textContent=name;const sub=document.createElement('small');
- sub.textContent=status51||(attached51&&saved51.checked?'Relevé du '+stamp51(saved51.checked)+' · '+saved51.files.size+' éléments':root?'Mémorise le dossier pour le retrouver à la prochaine ouverture.':'Autorisation requise sur cet appareil.');
+ sub.textContent=status51||(attached51&&!saved51.checked?'Lien enregistré sur cet appareil.':attached51&&saved51.checked?'Relevé du '+stamp51(saved51.checked)+' · '+saved51.files.size+' éléments':root?'Mémorise le dossier pour le retrouver à la prochaine ouverture.':'Autorisation requise sur cet appareil.');
  info.append(label,sub);bar.append(info);
  if(root&&!attached51)bar.append(btn('star','Mémoriser sur cet appareil',remember51,'primary'));
  if(saved51&&!attached51)bar.append(btn('folder','Reconnecter '+saved51.handle.name,()=>resume51(true),'primary'));
@@ -101,12 +101,13 @@ function switch51(h,linked){
 async function pick51(h){
  if(ongoing().length||changing)return toast('Transfert en cours.');
  let match=false;try{match=!!saved51&&await h.isSameEntry(saved51.handle)}catch{}
- switch51(h,match)
+ switch51(h,match);
+ if(!match)await remember51()
 }
 async function remember51(){
  if(!root||attached51)return;
  const h=root,id=epoch51;
- if(!confirm('Mémoriser « '+h.name+' » pour ce profil de navigateur ? Le lien, les chemins, les tailles et les dates seront enregistrés sur cet appareil. Nomade parcourra les sous-dossiers lorsque l’onglet est visible. Aucun contenu de fichier ne sera copié.'+(saved51?' Le lien précédent et ses relevés seront remplacés.':'')))return;
+ if(!confirm('Retrouver ce dossier après actualisation ? OK pour mémoriser, Annuler pour cette session seulement.\n\nMémoriser « '+h.name+' » pour ce profil de navigateur ? Le lien, les chemins, les tailles et les dates seront enregistrés sur cet appareil. Nomade parcourra les sous-dossiers lorsque l’onglet est visible. Aucun contenu de fichier ne sera copié.'+(saved51?' Le lien précédent et ses relevés seront remplacés.':'')))return;
  try{const row={id:crypto.randomUUID(),handle:h,history:[],files:null,checked:0};await store51('set',row);saved51=row;if(id===epoch51&&root===h){attached51=true;status51='';bar51();scan51()}}
  catch{status51='Mémorisation indisponible. Le dossier reste lié pour cette session.';bar51()}
 }
@@ -185,9 +186,9 @@ function history51(){
  }
 }
 async function boot51(){
- if(!window.indexedDB)return;if(portable)bar51();
+ if(!window.indexedDB){status51='Stockage local indisponible sur ce navigateur.';bar51();return}if(portable)bar51();
  const n=epoch51;
- try{const row=await store51('get');if(!row||n!==epoch51||root||saved51)return;saved51=row;bar51();if(portable)return;if(page==='home'&&!document.querySelector('dialog[open]'))await resume51(false)}
+ try{const row=await store51('get');if(!row||n!==epoch51||root||saved51)return;saved51=row;bar51();if(portable)return;if(page==='home')await resume51(false)}
  catch{status51='Stockage local indisponible. Liaison possible pour la session.';bar51()}
 }
 function tick51(){if(document.hidden||!root)return;poll51();if(Date.now()-last51>=120000)scan51()}
