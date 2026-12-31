@@ -1,4 +1,4 @@
-/* nomade-release-39 */
+/* nomade-release-40 */
 const $=id=>document.getElementById(id),paths={home:'M3 10L12 3 21 10V21H15V14H9V21H3Z',folder:'M2 6Q2 4 4 4H9L12 7H20Q22 7 22 9V18Q22 20 20 20H4Q2 20 2 18Z',star:'M12 2L15 9 22 10 17 15 18 22 12 18 6 22 7 15 2 10 9 9Z',swap:'M3 7H21L16 2M21 17H3L8 22',clock:'M22 12A10 10 0 1 1 2 12 10 10 0 1 1 22 12M12 6V12L16 15',settings:'M3 7H9M13 7H21M3 17H15M19 17H21M9 4V10H13V4ZM15 14V20H19V14Z',plus:'M12 4V20M4 12H20',search:'M18 10A8 8 0 1 1 2 10 8 8 0 1 1 18 10M16 16L22 22',help:'M22 12A10 10 0 1 1 2 12 10 10 0 1 1 22 12M9 9A3 3 0 1 1 13 12L12 14M12 18h.1',upload:'M12 16V3L6 9M12 3L18 9M3 15V21H21V15',download:'M12 3V16L6 10M12 16L18 10M3 16V21H21V16',file:'M5 2H14L20 8V22H5ZM14 2V8H20M9 13H16M9 17H15',image:'M3 3H21V21H3ZM3 17L9 11 14 16 17 13 21 17M15 8h1',video:'M3 5H16V19H3ZM16 10L22 6V18L16 14Z',music:'M9 18V5L21 3V16M9 18A3 3 0 1 1 3 18 3 3 0 1 1 9 18M21 16A3 3 0 1 1 15 16 3 3 0 1 1 21 16',grid:'M3 3H10V10H3ZM14 3H21V10H14ZM3 14H10V21H3ZM14 14H21V21H14Z',list:'M3 5H21M3 12H21M3 19H21',refresh:'M20 10A8 8 0 1 0 19 17M20 4V10H14'};
 const icon=k=>'<svg aria-hidden="true" viewBox="0 0 24 24"><path d="'+paths[k]+'"/></svg>',esc=t=>String(t).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'),btn=(k,t,fn,cls='')=>{let b=document.createElement('button');b.innerHTML=icon(k)+esc(t);b.className=cls;b.onclick=fn;return b},fmt=n=>{let i=Math.min(4,Math.floor(Math.log(Math.max(1,n))/Math.log(1024)));return (n/1024**i).toLocaleString('fr',{maximumFractionDigits:1})+' '+['o','Ko','Mo','Go','To'][i]},pages={home:'Vue d’ensemble',stats:'Analyse',folder:'Mes fichiers',star:'Favoris',clock:'Récents',swap:'Transferts',tools:'Outils',trash:'Corbeille',settings:'Réglages'},types={file:['Documents','#e8f1ff','#3477df'],image:['Images','#fff0e3','#e07828'],video:['Vidéos','#f1eaff','#8647d6'],music:['Audio','#dcf8f1','#008972']};
 function type(h){if(h.kind==='directory')return 'folder';let x=h.name.split('.').pop().toLowerCase();return /^(jpg|jpeg|gif|webp|svg|png|bmp|heic|avif)$/.test(x)?'image':/^(mp4|mov|avi|mkv|webm|m4v)$/.test(x)?'video':/^(wav|flac|mp3|aac|ogg|m4a|opus)$/.test(x)?'music':/^(pdf|docx?|pptx?|xlsx?|txt|csv|odt|md|rtf)$/.test(x)?'file':'other'}
@@ -110,6 +110,26 @@ function mailForm(initial=[]){
 async function emailSelection(a){try{let files=await Promise.all(a.map(x=>x.h.getFile()));mailForm(files)}catch(e){fail(e)}}
 
 $('compose').innerHTML=icon('mail')+'E-mail';$('compose').onclick=()=>mailForm();
+$('quickShare').innerHTML=icon('share')+'Partager';
+$('quickShare').onclick=()=>{
+ const pick=document.createElement('input');pick.type='file';pick.multiple=true;
+ pick.onchange=()=>{if(pick.files.length)shareGroup(Array.from(pick.files,f=>({h:{kind:'file',name:f.name,getFile:async()=>f}})))};
+ pick.click()
+};
+const modes40=['auto','phone','pc'];
+function layout40(mode){
+ if(!modes40.includes(mode))mode='auto';
+ for(const key of modes40){
+ const on=mode===key;
+ document.body.classList.toggle('view-'+key,on);
+ $('view-'+key).setAttribute('aria-pressed',String(on))
+ }
+ $('rail').classList.remove('expanded');$('menuToggle').setAttribute('aria-expanded','false');
+ try{localStorage.nomadeLayout=mode}catch{}
+}
+for(const key of modes40)$('view-'+key).onclick=()=>layout40(key);
+try{layout40(localStorage.nomadeLayout)}catch{layout40('auto')}
+
 const portable=typeof window.showDirectoryPicker!=='function';
 let pocket=[],marked=new Set();
 $('menuToggle').onclick=()=>{let on=$('rail').classList.toggle('expanded');$('menuToggle').setAttribute('aria-expanded',String(on))};
@@ -119,7 +139,7 @@ function phonePick(){
 }
 function phoneView(){
  $('title').textContent=portable?'Mes fichiers':'Ma sélection';$('q').placeholder='Recherche · ext:pdf -copie';$('q').disabled=false;
- $('view').innerHTML=(!pocket.length?'<section class="banner"><div><div class="over">NOMADE 3.9</div><h2>Partager depuis cet appareil</h2><p>Choisissez vos photos, vidéos ou documents pour les consulter et les envoyer.</p><button class="primary" id="phonePick">＋ Choisir des fichiers</button></div></section>':'<button class="primary" id="phonePick">＋ Ajouter des fichiers</button>')+'<p class="phoneHint">La sélection reste disponible jusqu’au rechargement. Retirer un fichier conserve l’original.'+(portable?' Pour gérer des dossiers, ouvrez ce site dans Chrome ou Edge sur PC.':'')+'</p><div id="phoneBulk" class="row"></div><div id="phoneList"></div>';
+ $('view').innerHTML=(!pocket.length?'<section class="banner"><div><div class="over">NOMADE 4.0</div><h2>Partager depuis cet appareil</h2><p>Choisissez vos photos, vidéos ou documents pour les consulter et les envoyer.</p><button class="primary" id="phonePick">＋ Choisir des fichiers</button></div></section>':'<button class="primary" id="phonePick">＋ Ajouter des fichiers</button>')+'<p class="phoneHint">La sélection reste disponible jusqu’au rechargement. Retirer un fichier conserve l’original.'+(portable?' Pour gérer des dossiers, ouvrez ce site dans Chrome ou Edge sur PC.':'')+'</p><div id="phoneBulk" class="row"></div><div id="phoneList"></div>';
  $('phonePick').onclick=phonePick;if(typeof window.showDirectoryPicker==='function')$('actions').append(btn('folder','Mode dossiers',()=>{go(root?'folder':'home')}));phoneRows()
 }
 function matchName(name,query){
@@ -221,15 +241,31 @@ function action(k,title,fn,compact=false){let b=btn(k,compact?'':title,fn,k==='t
 function namesOf(a){return '<ul class="names">'+a.map(x=>'<li>'+esc(x.parts?x.parts.join('/'):x.route.slice(1).map(z=>z.name).join('/'))+'</li>').join('')+'</ul>'}
 async function shareGroup(a){
  if(!a.length||a.some(x=>x.h.kind!=='file'))return toast('Choisissez uniquement des fichiers.');
- modal('Partager une copie',namesOf(a)+'<div id="sendBox">Préparation des fichiers…</div>');
+ modal('Partager des fichiers','<div id="sendBox">Préparation des fichiers…</div>');
  const box=$('sendBox');
  try{
   const files=await Promise.all(a.map(x=>x.h.getFile()));if(!box.isConnected)return;
   const data={files},native=!!navigator.share&&(!navigator.canShare||navigator.canShare(data));
-  box.innerHTML='<small>'+files.length+' fichier(s) · '+fmt(files.reduce((s,f)=>s+f.size,0))+'</small><div class="row" id="sendNative"></div><p id="sendNote"></p><h3>Ouvrir une plateforme</h3><p>Les liens ouvrent le service sans transmettre vos fichiers. Joignez-les dans le nouvel onglet avant de valider.</p><div id="destinations"></div><details><summary>Enregistrer une copie à joindre</summary><div id="copies"></div></details>';
-  const note=$('sendNote');$('sendNative').append(btn('mail','Envoyer par e-mail',()=>{$('modal').close();mailForm(files)},'primary'));
-  note.textContent=native?'Le menu système propose les applications qui acceptent cette sélection.':'Partage système indisponible pour cette sélection. Utilisez les liens ci-dessous.';
-  if(native){let b=btn('share','Partager via une application',async()=>{try{b.disabled=true;await navigator.share(data);if(box.isConnected)$('modal').close()}catch(e){if(e.name!=='AbortError')note.textContent='Partage refusé. Essayez un fichier à la fois ou joignez-le manuellement.'}finally{b.disabled=false}},'primary');$('sendNative').append(b)}
+  const total=files.reduce((s,f)=>s+f.size,0),weight=fmt(total);
+  box.innerHTML='<section class="parcel"><div class="line"><div><small>SÉLECTION</small><h3>'+files.length+' fichier'+(files.length>1?'s':'')+' · '+weight+'</h3></div><button id="plus40">＋ Ajouter</button><input id="extra40" type="file" multiple hidden></div><div id="pack40"></div></section><h3>Comment partager ?</h3><div id="sendNative"></div><p id="sendNote" role="status"></p><details id="services40" class="services40"><summary>Ouvrir une plateforme</summary><p>Joins les fichiers sur le site choisi. Ces liens ouvrent un nouvel onglet sans transmettre ta sélection.</p><div id="destinations"></div></details><details class="services40"><summary>Enregistrer une copie</summary><div id="copies"></div></details>';
+  const rebuild=next=>shareGroup(next.map(f=>({h:{kind:'file',name:f.name,getFile:async()=>f}})));
+  const input=$('extra40');$('plus40').onclick=()=>input.click();
+  input.onchange=()=>{if(input.files.length)return rebuild(files.concat(Array.from(input.files)))};
+  files.forEach((f,i)=>{
+   const row=document.createElement('div');row.className='packRow';
+   const ext=f.name.includes('.')?f.name.split('.').pop().toUpperCase().slice(0,5):'FIC';
+   row.innerHTML='<b>'+esc(ext)+'</b><span>'+esc(f.name)+'<small>'+fmt(f.size)+'</small></span>';
+   if(files.length>1){let remove=btn('trash','',()=>rebuild(files.filter((_,j)=>i!==j)),'flat danger');remove.setAttribute('aria-label','Retirer '+f.name+' du partage');remove.title='Retirer du partage';row.append(remove)}
+   $('pack40').append(row)
+  });
+  const note=$('sendNote'),email=btn('mail','E-mail',()=>{$('modal').close();mailForm(files)},'channel40');
+  email.innerHTML+='<small>Gmail ou brouillon .eml</small>';
+  $('sendNative').append(email);
+  const large=total>18*1024*1024||files.length>30;
+  if(large){email.disabled=true;email.title='Maximum 18 Mo et 30 fichiers'}
+  note.textContent=(large?'E-mail limité à 30 fichiers et 18 Mo. Réduis la sélection. ':'')+(native?'Choisis une application compatible sur ton appareil.':'Le partage système est indisponible pour ces fichiers. Les plateformes ci-dessous restent accessibles.');
+  if(native){let b=btn('share','Applications',async()=>{try{b.disabled=true;await navigator.share(data);if(box.isConnected)$('modal').close()}catch(e){if(e.name!=='AbortError')note.textContent='Partage refusé. Essaie un fichier à la fois.'}finally{b.disabled=false}},'channel40 primary');b.innerHTML+='<small>Menu de partage de l’appareil</small>';$('sendNative').append(b)}
+  if(!native||large)$('services40').open=true;
   const videos=files.every(f=>f.type.startsWith('video/')||/\.(mp4|mov|avi|mkv|webm|m4v)$/i.test(f.name));
   const media=files.every(f=>/^(image|video)\//.test(f.type)||/\.(jpg|jpeg|png|mp4|mov|webp)$/i.test(f.name));
   const choices=[
