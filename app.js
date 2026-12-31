@@ -1010,8 +1010,12 @@ $('spaces51').onclick=spaces51;loadOther51();
 function online(){$('net').textContent=navigator.onLine?'Réseau disponible':'Hors connexion'}online();addEventListener('online',online);addEventListener('offline',online);addEventListener('beforeunload',e=>{if(changing||ongoing().length){e.preventDefault();e.returnValue=''}});addEventListener('dragover',e=>e.preventDefault());addEventListener('drop',e=>e.preventDefault());setInterval(()=>{if(ongoing().length)renderTransfers()},650);draw();boot51();
 
 
-
-if(location.protocol!=='file:'&&'serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).catch(fail);
+// Service Worker désactivé
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.getRegistrations()
+    .then(registrations => registrations.forEach(registration => registration.unregister()))
+    .catch(() => {});
+}
 ;/*JSZip is dual licensed. At your choice you may use it under the MIT license *or* the GPLv3
 license.
 
