@@ -1,4 +1,4 @@
-/* nomade-release-51 */
+/* nomade-release-511 */
 const $=id=>document.getElementById(id),paths={home:'M3 10L12 3 21 10V21H15V14H9V21H3Z',folder:'M2 6Q2 4 4 4H9L12 7H20Q22 7 22 9V18Q22 20 20 20H4Q2 20 2 18Z',star:'M12 2L15 9 22 10 17 15 18 22 12 18 6 22 7 15 2 10 9 9Z',swap:'M3 7H21L16 2M21 17H3L8 22',clock:'M22 12A10 10 0 1 1 2 12 10 10 0 1 1 22 12M12 6V12L16 15',settings:'M3 7H9M13 7H21M3 17H15M19 17H21M9 4V10H13V4ZM15 14V20H19V14Z',plus:'M12 4V20M4 12H20',search:'M18 10A8 8 0 1 1 2 10 8 8 0 1 1 18 10M16 16L22 22',help:'M22 12A10 10 0 1 1 2 12 10 10 0 1 1 22 12M9 9A3 3 0 1 1 13 12L12 14M12 18h.1',upload:'M12 16V3L6 9M12 3L18 9M3 15V21H21V15',download:'M12 3V16L6 10M12 16L18 10M3 16V21H21V16',file:'M5 2H14L20 8V22H5ZM14 2V8H20M9 13H16M9 17H15',image:'M3 3H21V21H3ZM3 17L9 11 14 16 17 13 21 17M15 8h1',video:'M3 5H16V19H3ZM16 10L22 6V18L16 14Z',music:'M9 18V5L21 3V16M9 18A3 3 0 1 1 3 18 3 3 0 1 1 9 18M21 16A3 3 0 1 1 15 16 3 3 0 1 1 21 16',grid:'M3 3H10V10H3ZM14 3H21V10H14ZM3 14H10V21H3ZM14 14H21V21H14Z',list:'M3 5H21M3 12H21M3 19H21',refresh:'M20 10A8 8 0 1 0 19 17M20 4V10H14'};
 const icon=k=>'<svg aria-hidden="true" viewBox="0 0 24 24"><path d="'+paths[k]+'"/></svg>',esc=t=>String(t).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'),btn=(k,t,fn,cls='')=>{let b=document.createElement('button');b.innerHTML=icon(k)+esc(t);b.className=cls;b.onclick=fn;return b},fmt=n=>{let i=Math.min(4,Math.floor(Math.log(Math.max(1,n))/Math.log(1024)));return (n/1024**i).toLocaleString('fr',{maximumFractionDigits:1})+' '+['o','Ko','Mo','Go','To'][i]},pages={home:'Vue d’ensemble',stats:'Analyse',folder:'Mes fichiers',star:'Favoris',clock:'Récents',swap:'Transferts',tools:'Outils',trash:'Corbeille',settings:'Réglages'},types={file:['Documents','#e8f1ff','#3477df'],image:['Images','#fff0e3','#e07828'],video:['Vidéos','#f1eaff','#8647d6'],music:['Audio','#dcf8f1','#008972']};
 function type(h){if(h.kind==='directory')return 'folder';let x=h.name.split('.').pop().toLowerCase();return /^(jpg|jpeg|gif|webp|svg|png|bmp|heic|avif)$/.test(x)?'image':/^(mp4|mov|avi|mkv|webm|m4v)$/.test(x)?'video':/^(wav|flac|mp3|aac|ogg|m4a|opus)$/.test(x)?'music':/^(pdf|docx?|pptx?|xlsx?|txt|csv|odt|md|rtf)$/.test(x)?'file':'other'}
@@ -370,7 +370,7 @@ function tools50(files,rebuild,undo){
  action('stats','Plus lourds en premier',()=>rebuild([...files].sort((a,b)=>b.size-a.size)))}
  let names=btn('file','Copier la liste',()=>clip50(files.map(f=>f.name+' · '+fmt(f.size)).join('\n'),names),'flat');actions.append(names);
  const total=files.reduce((n,f)=>n+f.size,0),rate=$('rate50'),eta=$('eta50');
- if(rate51?.up)rate.value=rate51.up.toFixed(2);rate.oninput=()=>{let seconds=total*8/(Number(rate.value)*1000000);eta.textContent=rate.value>0?'Durée théorique · '+(seconds<60?Math.ceil(seconds)+' s':seconds<3600?Math.ceil(seconds/60)+' min':(seconds/3600).toFixed(1)+' h'):'Indique un débit positif'};rate.oninput();
+ if(rate51?.up)rate.value=rate51.up.toFixed(3);rate.oninput=()=>{let seconds=total*8/(Number(rate.value)*1000000);eta.textContent=rate.value>0?'Durée théorique · '+(seconds<60?Math.ceil(seconds)+' s':seconds<3600?Math.ceil(seconds/60)+' min':(seconds/3600).toFixed(1)+' h'):'Indique un débit positif'};rate.oninput();
  const {groups,big}=packs50(files);
  if(groups.length>1||big.length){const host=$('packs50');host.hidden=false;host.innerHTML='<strong>Préparer les e-mails séparément</strong><p>Chaque bouton ouvre un message avec ses pièces jointes. Aucun envoi automatique.</p>';
  if(big.length){const p=document.createElement('p');p.className='danger';p.textContent='Hors limite, exclus des messages · '+big.map(f=>f.name).join(', ');host.append(p)}
@@ -452,7 +452,7 @@ function phonePick(){
 }
 function phoneView(){
  $('title').textContent=portable?'Mes fichiers':'Ma sélection';$('q').placeholder='Recherche · ext:pdf -copie';$('q').disabled=false;
- $('view').innerHTML=(!pocket.length?'<section class="banner"><div><div class="over">NOMADE 5.1</div><h2>Partager depuis cet appareil</h2><p>Choisissez vos photos, vidéos ou documents pour les consulter et les envoyer.</p><button class="primary" id="phonePick">＋ Choisir des fichiers</button></div></section>':'<button class="primary" id="phonePick">＋ Ajouter des fichiers</button>')+'<p class="phoneHint">La sélection reste disponible jusqu’au rechargement. Retirer un fichier conserve l’original.'+(portable?' Pour gérer des dossiers, ouvrez ce site dans Chrome ou Edge sur PC.':'')+'</p><div id="phoneBulk" class="row"></div><div id="phoneList"></div>';
+ $('view').innerHTML=(!pocket.length?'<section class="banner"><div><div class="over">NOMADE 5.1.1</div><h2>Partager depuis cet appareil</h2><p>Choisissez vos photos, vidéos ou documents pour les consulter et les envoyer.</p><button class="primary" id="phonePick">＋ Choisir des fichiers</button></div></section>':'<button class="primary" id="phonePick">＋ Ajouter des fichiers</button>')+'<p class="phoneHint">La sélection reste disponible jusqu’au rechargement. Retirer un fichier conserve l’original.'+(portable?' Pour gérer des dossiers, ouvrez ce site dans Chrome ou Edge sur PC.':'')+'</p><div id="phoneBulk" class="row"></div><div id="phoneList"></div>';
  $('phonePick').onclick=phonePick;if(typeof window.showDirectoryPicker==='function')$('actions').append(btn('folder','Mode dossiers',()=>{go(root?'folder':'home')}));phoneRows()
 }
 function matchName(name,query){
@@ -789,9 +789,9 @@ function seconds51(size,rate){
  const n=Math.ceil(size*8/(rate*1e6));return n>=3600?Math.floor(n/3600)+' h '+Math.ceil(n%3600/60)+' min':n>=60?Math.floor(n/60)+' min '+n%60+' s':n+' s'
 }
 function net51(){
- modal('Test de connexion','<p>Mesure indicative avec Cloudflare. Le test utilise jusqu’à 14 Mo de données artificielles. Cloudflare reçoit ton adresse IP. Aucun fichier personnel n’est utilisé.</p><div class="rates51"><div>Réception<strong id="down51">—</strong><small id="downNote51"></small></div><div>Envoi<strong id="up51">—</strong><small id="upNote51"></small></div><div>Latence<strong id="ping51">—</strong><small>Aller-retour HTTP</small></div></div><p id="step51" role="status"></p><div class="row"><button id="run51" class="primary">Lancer le test</button><button id="abort51" hidden>Arrêter</button></div><label class="netSize51">Taille à transférer (Mo)<input type="number" id="amount51" min="0" value="1000"></label><p id="estimate51"></p><small>Le débit réel varie selon le service, le réseau et le disque. Ce test ne mesure pas une copie locale.</small>');
+ modal('Test de connexion','<p>Mesure indicative avec Cloudflare. Le test utilise jusqu’à 10 Mo de données artificielles. Cloudflare reçoit ton adresse IP. Aucun fichier personnel n’est utilisé.</p><div class="rates51"><div>Réception<strong id="down51">—</strong><small id="downNote51"></small></div><div>Envoi<strong id="up51">—</strong><small id="upNote51"></small></div><div>Latence<strong id="ping51">—</strong><small>Aller-retour HTTP</small></div></div><p id="step51" role="status"></p><div class="row"><button id="run51" class="primary">Lancer le test</button><button id="abort51" hidden>Arrêter</button></div><label class="netSize51">Taille à transférer (Mo)<input type="number" id="amount51" min="0" value="1000"></label><p id="estimate51"></p><small>Le débit réel varie selon le service, le réseau et le disque. Ce test ne mesure pas une copie locale.</small>');
  const box=$('step51'),start=$('run51'),cancel=$('abort51'),size=$('amount51'),est=$('estimate51');
- const show=r=>{for(const k of ['up','down']){$(k+'51').textContent=r[k]?r[k].toFixed(1)+' Mbit/s':'—';$(k+'Note51').textContent=r[k]?grade51(r[k]):'Non mesuré'}
+ const show=r=>{for(const k of ['up','down']){$(k+'51').textContent=r[k]?r[k].toFixed(r[k]<1?3:1)+' Mbit/s':'—';$(k+'Note51').textContent=r[k]?grade51(r[k]):'Non mesuré'}
  $('ping51').textContent=r.ping!=null?r.ping+' ms':'—';est.textContent=+size.value>0?['down','up'].filter(k=>r[k]).map(k=>(k==='up'?'Envoi':'Réception')+' ≈ '+seconds51(+size.value*1e6,r[k])).join(' · '):''};
  if(rate51){show(rate51);box.textContent='Dernière mesure · '+stamp51(rate51.at)}
  size.oninput=()=>{if(rate51)show(rate51)};
@@ -809,12 +809,13 @@ function net51(){
  }catch{}
  for(const k of ['down','up']){
  if(!alive())break;box.textContent=k==='up'?'Test de téléversement…':'Test de téléchargement…';
- try{const up=k==='up';let bytes=up?500000:1000000,ms=await run(bytes,up);r[k]=bytes*8/ms/1000;
- if(ms<800&&alive()){bytes=up?4000000:8000000;ms=await run(bytes,up);r[k]=bytes*8/ms/1000}
+ try{const up=k==='up';for(const bytes of up?[32768,250000,2000000]:[250000,1000000,6000000]){
+ if(!alive())break;const ms=await run(bytes,up);r[k]=bytes*8/ms/1000;if(alive())show(r);
+ if(ms>950)break}
  }catch{}if(alive())show(r)
  }
  clearInterval(timer);testing51=null;cancel.hidden=true;start.disabled=false;
- if(alive()){rate51=r;show(r);box.textContent=r.up&&r.down?'Mesure terminée. Les estimations de partage utilisent ce débit montant.':'Mesure incomplète. Le réseau ou le navigateur peut bloquer le test.';if(r.up&&$('speed')){$('speed').value=r.up.toFixed(2);$('speed').oninput()}}
+ if(alive()){rate51=r;show(r);box.textContent=r.up&&r.down?'Mesure terminée. Les estimations de partage utilisent ce débit montant.':'Mesure incomplète. Le réseau ou le navigateur peut bloquer le test.';if(r.up&&$('speed')){$('speed').value=r.up.toFixed(3);$('speed').oninput()}}
  else if(box.isConnected)box.textContent='Test arrêté.'
  };
 }
