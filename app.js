@@ -1,4 +1,4 @@
-/* nomade-release-50 */
+/* nomade-release-51 */
 const $=id=>document.getElementById(id),paths={home:'M3 10L12 3 21 10V21H15V14H9V21H3Z',folder:'M2 6Q2 4 4 4H9L12 7H20Q22 7 22 9V18Q22 20 20 20H4Q2 20 2 18Z',star:'M12 2L15 9 22 10 17 15 18 22 12 18 6 22 7 15 2 10 9 9Z',swap:'M3 7H21L16 2M21 17H3L8 22',clock:'M22 12A10 10 0 1 1 2 12 10 10 0 1 1 22 12M12 6V12L16 15',settings:'M3 7H9M13 7H21M3 17H15M19 17H21M9 4V10H13V4ZM15 14V20H19V14Z',plus:'M12 4V20M4 12H20',search:'M18 10A8 8 0 1 1 2 10 8 8 0 1 1 18 10M16 16L22 22',help:'M22 12A10 10 0 1 1 2 12 10 10 0 1 1 22 12M9 9A3 3 0 1 1 13 12L12 14M12 18h.1',upload:'M12 16V3L6 9M12 3L18 9M3 15V21H21V15',download:'M12 3V16L6 10M12 16L18 10M3 16V21H21V16',file:'M5 2H14L20 8V22H5ZM14 2V8H20M9 13H16M9 17H15',image:'M3 3H21V21H3ZM3 17L9 11 14 16 17 13 21 17M15 8h1',video:'M3 5H16V19H3ZM16 10L22 6V18L16 14Z',music:'M9 18V5L21 3V16M9 18A3 3 0 1 1 3 18 3 3 0 1 1 9 18M21 16A3 3 0 1 1 15 16 3 3 0 1 1 21 16',grid:'M3 3H10V10H3ZM14 3H21V10H14ZM3 14H10V21H3ZM14 14H21V21H14Z',list:'M3 5H21M3 12H21M3 19H21',refresh:'M20 10A8 8 0 1 0 19 17M20 4V10H14'};
 const icon=k=>'<svg aria-hidden="true" viewBox="0 0 24 24"><path d="'+paths[k]+'"/></svg>',esc=t=>String(t).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'),btn=(k,t,fn,cls='')=>{let b=document.createElement('button');b.innerHTML=icon(k)+esc(t);b.className=cls;b.onclick=fn;return b},fmt=n=>{let i=Math.min(4,Math.floor(Math.log(Math.max(1,n))/Math.log(1024)));return (n/1024**i).toLocaleString('fr',{maximumFractionDigits:1})+' '+['o','Ko','Mo','Go','To'][i]},pages={home:'Vue d’ensemble',stats:'Analyse',folder:'Mes fichiers',star:'Favoris',clock:'Récents',swap:'Transferts',tools:'Outils',trash:'Corbeille',settings:'Réglages'},types={file:['Documents','#e8f1ff','#3477df'],image:['Images','#fff0e3','#e07828'],video:['Vidéos','#f1eaff','#8647d6'],music:['Audio','#dcf8f1','#008972']};
 function type(h){if(h.kind==='directory')return 'folder';let x=h.name.split('.').pop().toLowerCase();return /^(jpg|jpeg|gif|webp|svg|png|bmp|heic|avif)$/.test(x)?'image':/^(mp4|mov|avi|mkv|webm|m4v)$/.test(x)?'video':/^(wav|flac|mp3|aac|ogg|m4a|opus)$/.test(x)?'music':/^(pdf|docx?|pptx?|xlsx?|txt|csv|odt|md|rtf)$/.test(x)?'file':'other'}
@@ -10,7 +10,192 @@ function fail(e){if(e.name!=='AbortError')toast(e.message||String(e))}
 function modal(t,html){if($('modal').open)$('modal').close();$('heading').textContent=t;$('body').innerHTML=html;$('modal').showModal()}
 function help(){modal('Accès à distance','<p>1. Sur les deux PC, connectez le même compte à votre application cloud. Créez un dossier privé dans son espace synchronisé.</p><p>2. Ouvrez Nomade dans Edge ou Chrome sur chaque PC et liez ce dossier. Autorisez les modifications si le navigateur le demande.</p><p>3. Ajoutez vos fichiers et attendez la confirmation du service cloud avant d’éteindre le PC. Sur l’autre appareil, actualisez puis choisissez Récupérer.</p><small>La vitesse affichée mesure la copie vers le dossier. Le quota et le débit Internet dépendent du fournisseur. Nomade ne lit pas les autres dossiers du PC distant.</small>')}
 function go(p){if(portable)p='home';chosen.clear();page=p;filter='';limit=100;$('q').value='';draw()}
-function pick(){if(portable)return phonePick();if(!window.showDirectoryPicker)return modal('Accès aux fichiers indisponible','<p>Enregistrez le fichier HTML sur votre ordinateur, puis ouvrez-le directement avec Chrome ou Edge, en dehors de la fenêtre intégrée à ChatGPT.</p>');if(jobs.some(j=>j.active))return toast('Attendez la fin des transferts.');showDirectoryPicker({id:'nomade',mode:'readwrite'}).then(h=>{clearStats();jobs=[];root=h;stack=[h];stars=[];recent=[];items=[];go('folder');load()}).catch(fail)}
+const syncKey=(typeof window.showDirectoryPicker==='function'?'nomade-folder-':'nomade-manual-')+(location.pathname||'/').replace(/index\.html$/,'');
+let saved51=null,attached51=false,working51=false,epoch51=0,status51='',last51=0,refresh51=false;
+function store51(action,record,key=syncKey){
+ return new Promise((resolve,reject)=>{
+ const req=indexedDB.open('nomade-local-links-v1',1);
+ req.onupgradeneeded=()=>req.result.createObjectStore('folders');
+ req.onerror=()=>reject(req.error);req.onblocked=()=>reject(Error('Stockage bloqué'));
+ req.onsuccess=()=>{
+ const db=req.result,tx=db.transaction('folders',action==='get'?'readonly':'readwrite'),os=tx.objectStore('folders');
+ let result;
+ tx.oncomplete=()=>{db.close();resolve(result)};tx.onabort=()=>{db.close();reject(tx.error||Error('Écriture impossible'))};
+ const read=os.get(key);
+ read.onsuccess=()=>{try{const old=read.result;
+ if(action==='get'){result=old;return}
+ if(action==='set'){os.put(record,key);result=record;return}
+ if(!old||old.id!==record.id){result=null;return}
+ if(action==='forget'){os.delete(key);result=true;return}
+ if(action==='report'){
+ if(old.checked>record.started){result=old;return}
+ const updated=report51(old,record.files,Date.now());os.put(updated,key);result=updated
+ }}catch(e){reject(e);tx.abort()}}
+ }
+ })
+}
+function report51(old,files,checked){
+ const prev=old.files,changes=[];
+ if(prev){
+ for(const [path,f] of files){let before=prev.get(path);
+ if(!before||before.kind!==f.kind){if(before)changes.push({path,kind:'Retiré',before});changes.push({path,kind:'Ajouté',after:f})}
+ else if(before.size!==f.size||before.time!==f.time)changes.push({path,kind:'Modifié',before,after:f})
+ }
+ for(const [path,before] of prev)if(!files.has(path))changes.push({path,kind:'Retiré',before})
+ }
+ let history=old.history||[];
+ if(changes.length)history=[{at:checked,total:changes.length,changes:changes.slice(0,1000)},...history].slice(0,10);
+ return {id:old.id,handle:old.handle,files,checked,history}
+}
+async function tree51(h,valid){
+ const files=new Map(),todo=[[h,'']],jobs=[];
+ async function drain(){await Promise.all(jobs.splice(0))}
+ while(todo.length){const [dir,prefix]=todo.pop();
+ for await(const entry of dir.values()){
+ if(!valid())throw Error('Interrompu');
+ if(!prefix&&entry.kind==='directory'&&isBin(entry.name))continue;
+ const path=prefix+entry.name;
+ if(files.size>=30000)throw Error('Limite de 30 000 éléments atteinte. Choisis un sous-dossier.');
+ files.set(path,{kind:entry.kind,size:0,time:0});
+ if(entry.kind==='directory')todo.push([entry,path+'/']);
+ else{jobs.push(entry.getFile().then(f=>files.set(path,{kind:'file',size:f.size,time:f.lastModified}),()=>{files.set(path,null)}));if(jobs.length>=6)await drain()}
+ }}
+ await drain();for(const f of files.values())if(!f)throw Error('Lecture incomplète. Le dernier relevé complet est conservé.');
+ return files
+}
+function stamp51(t){return new Date(t).toLocaleString('fr',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit'})}
+const manualPicker51=document.createElement('input');
+manualPicker51.type='file';manualPicker51.multiple=true;manualPicker51.webkitdirectory=true;
+manualPicker51.onchange=async()=>{
+ const entries=Array.from(manualPicker51.files);manualPicker51.value='';
+ if(!entries.length||entries.length>30000)return toast('Choisis un dossier non vide de 30 000 fichiers maximum.');
+ if(entries.some(f=>!f.webkitRelativePath))return toast('Ce navigateur ne fournit pas les chemins des dossiers.');
+ const name=entries[0].webkitRelativePath.split('/')[0];
+ const files=new Map();
+ for(const f of entries){const parts=f.webkitRelativePath.split('/');if(parts.shift()!==name)return toast('Choisis un seul dossier.');if(parts.length>1&&isBin(parts[0]))continue;
+ files.set(parts.join('/'),{kind:'file',size:f.size,time:f.lastModified})}
+ if(!files.size)return toast('Aucun fichier à comparer.');
+ const previous=saved51;
+ if(!confirm((previous?.handle.name===name?'Comparer au relevé précédent ? Vérifie qu’il s’agit bien du même dossier.':previous?'Remplacer les relevés de « '+previous.handle.name+' » ?':'Mémoriser le relevé sur ce navigateur ?')+' Dossier « '+name+' » · '+files.size+' fichiers. Seuls les chemins, dates et tailles sont enregistrés. Les dossiers vides ne sont pas inclus.'))return;
+ const initial=previous?.handle.name===name?previous:{id:crypto.randomUUID(),handle:{name},history:[],files:null,checked:0};
+ try{const row=report51(initial,files,Date.now());await store51('set',row);saved51=row;bar51();history51()}catch{toast('Enregistrement local indisponible.')}
+};
+
+function bar51(){
+ $('reportShortcut51').hidden=portable||!saved51;const bar=$('sync51');bar.replaceChildren();
+ if(portable){bar.hidden=false;const text=document.createElement('small');text.className='syncText';text.textContent=saved51?'Relevé manuel · '+saved51.handle.name+' · '+stamp51(saved51.checked):'Ce navigateur demande de sélectionner le dossier à chaque comparaison.';bar.append(text,btn('folder',saved51?'Comparer le dossier':'Relever un dossier',()=>manualPicker51.click()));if(saved51)bar.append(btn('clock','Relevés',history51),btn('settings','Oublier',forget51,'flat'));return}bar.hidden=!root&&!saved51&&!status51;if(bar.hidden)return;
+ const info=document.createElement('div');info.className='syncText';
+ const name=attached51?'Suivi local · '+root.name:root?'Dossier temporaire · '+root.name:saved51?'Dossier mémorisé · '+saved51.handle.name:'Suivi local';
+ const label=document.createElement('strong');label.textContent=name;const sub=document.createElement('small');
+ sub.textContent=status51||(attached51&&saved51.checked?'Relevé du '+stamp51(saved51.checked)+' · '+saved51.files.size+' éléments':root?'Mémorise le dossier pour le retrouver à la prochaine ouverture.':'Autorisation requise sur cet appareil.');
+ info.append(label,sub);bar.append(info);
+ if(root&&!attached51)bar.append(btn('star','Mémoriser sur cet appareil',remember51,'primary'));
+ if(saved51&&!attached51)bar.append(btn('folder','Reconnecter '+saved51.handle.name,()=>resume51(true),'primary'));
+ if(attached51){const b=btn('refresh',working51?'Vérification…':'Actualiser',()=>{poll51();scan51()});b.disabled=working51;bar.append(b)}
+ if(saved51){bar.append(btn('clock','Relevés'+(saved51.history.length?' · '+saved51.history.length:''),history51),btn('settings','Oublier',forget51,'flat'))}
+}
+function switch51(h,linked){
+ side51[0]=[];
+ epoch51++;working51=false;attached51=linked;status51='';last51=0;clearStats();jobs=[];root=h;stack=[h];stars=[];recent=[];items=[];go('folder');load();bar51();if(linked)scan51()
+}
+async function pick51(h){
+ if(ongoing().length||changing)return toast('Transfert en cours.');
+ let match=false;try{match=!!saved51&&await h.isSameEntry(saved51.handle)}catch{}
+ switch51(h,match)
+}
+async function remember51(){
+ if(!root||attached51)return;
+ const h=root,id=epoch51;
+ if(!confirm('Mémoriser « '+h.name+' » pour ce profil de navigateur ? Le lien, les chemins, les tailles et les dates seront enregistrés sur cet appareil. Nomade parcourra les sous-dossiers lorsque l’onglet est visible. Aucun contenu de fichier ne sera copié.'+(saved51?' Le lien précédent et ses relevés seront remplacés.':'')))return;
+ try{const row={id:crypto.randomUUID(),handle:h,history:[],files:null,checked:0};await store51('set',row);saved51=row;if(id===epoch51&&root===h){attached51=true;status51='';bar51();scan51()}}
+ catch{status51='Mémorisation indisponible. Le dossier reste lié pour cette session.';bar51()}
+}
+async function resume51(manual){
+ if(!saved51||portable||ongoing().length||changing)return;
+ const row=saved51,stamp=epoch51;
+ try{const opt={mode:'readwrite'},permission=await (manual?row.handle.requestPermission(opt):row.handle.queryPermission(opt));
+ if(stamp!==epoch51||saved51!==row)return;
+ if(permission==='granted'){await row.handle.values().next();if(stamp===epoch51&&saved51===row)switch51(row.handle,true)}
+ else {status51='Clique sur Reconnecter pour autoriser l’accès au dossier mémorisé.';bar51()}
+ }catch{status51='Dossier inaccessible. Vérifie le disque ou choisis un autre dossier.';bar51()}
+}
+async function forget51(){
+ if(!saved51||ongoing().length||changing)return toast('Attends la fin des opérations.');
+ if(!confirm('Oublier « '+saved51.handle.name+' » et ses relevés sur ce navigateur ? Les fichiers resteront intacts.'))return;
+ const row=saved51;epoch51++;working51=false;
+ try{await store51('forget',row);if(saved51!==row)return;saved51=null;status51='';if(attached51)detach51();else bar51()}
+ catch{status51='Impossible d’effacer le lien local. Réessaie.';bar51()}
+}
+function detach51(){
+ if(ongoing().length||changing)return toast('Transferts en cours.');
+ epoch51++;token++;side51[0]=[];working51=false;attached51=false;clearStats();root=null;stack=[];stars=[];recent=[];items=[];jobs=[];status51='';go('home');bar51()
+}
+async function scan51(){
+ if(!attached51||!root||!saved51||working51||changing||ongoing().length)return;
+ const row=saved51,h=root,n=epoch51,started=Date.now();last51=started;working51=true;status51='Lecture des dossiers…';bar51();
+ const valid=()=>n===epoch51&&h===root&&attached51&&!changing&&!ongoing().length;
+ try{
+ const files=await tree51(h,valid);if(!valid())return;
+ const next=await store51('report',{id:row.id,files,started});if(n!==epoch51)return;
+ if(!next){saved51=null;attached51=false;status51='Lien oublié ou remplacé dans un autre onglet.'}
+ else{saved51=next;status51=''}
+ }catch(e){if(n===epoch51){if(e.name==='NotAllowedError'&&!ongoing().length&&!changing){detach51();status51='Autorisation perdue. Reconnecte le dossier.';bar51()}else status51=e.message||'Relevé interrompu.'}}
+ finally{if(n===epoch51){working51=false;if(status51==='Lecture des dossiers…')status51='Relevé reporté.';bar51()}}
+}
+async function poll51(){
+ if(!root||refresh51||changing||ongoing().length||document.hidden||document.querySelector('dialog[open]')||!['home','folder'].includes(page))return;
+ const dir=current(),n=token,old=new Map(items.map(x=>[x.h.name,x]));refresh51=true;
+ try{
+ let changed=false;
+ for await(const h of dir.values()){
+ if(n!==token)return;
+ if(stack.length===1&&h.kind==='directory'&&isBin(h.name))continue;
+ const x=old.get(h.name);if(!x||x.h.kind!==h.kind){changed=true;break}
+ old.delete(h.name);
+ if(h.kind==='file'){const f=await h.getFile();if(x.bytes!==f.size||x.time!==f.lastModified){changed=true;break}}
+ }
+ if(n===token&&['home','folder'].includes(page)&&(changed||old.size)&&!changing&&!ongoing().length&&!document.querySelector('dialog[open]')){await load();toast('Dossier actualisé.')}
+ }catch(e){if(n===token&&e.name==='NotAllowedError'&&attached51){detach51();status51='Accès suspendu. Reconnecte le dossier mémorisé.';bar51()}
+ else if(n===token&&e.name==='NotFoundError'&&stack.length>1)visit([root])}
+ finally{refresh51=false}
+}
+function csv51(report){
+ const cell=v=>{let s=String(v??'').replace(/[\r\n\t]/g,' ');return '"'+(/^[\s]*[=+@-]/.test(s)?"'":'')+s.replaceAll('"','""')+'"'};
+ const rows=report?[['État','Chemin','Octets avant','Octets après','Date avant','Date après'],...report.changes.map(x=>[x.kind,x.path,x.before?.size,x.after?.size,x.before?.time?new Date(x.before.time).toISOString():'',x.after?.time?new Date(x.after.time).toISOString():''])]:[['Chemin','Type','Octets','Dernière modification'],...[...saved51.files].map(([path,x])=>[path,x.kind==='file'?'Fichier':'Dossier',x.size,x.time?new Date(x.time).toISOString():''])];
+ download('\ufeff'+rows.map(row=>row.map(cell).join(';')).join('\r\n'),report?'Nomade-changements-'+report.at+'.csv':'Nomade-inventaire-'+saved51.checked+'.csv')
+}
+function history51(){
+ if(!saved51)return;
+ modal('Relevés · '+saved51.handle.name,'<div id="report51"></div>');
+ const box=$('report51'),{files,history,checked}=saved51;
+ if(!files){box.textContent='Premier relevé en attente. Vérifie que le dossier est accessible.';return}
+ const list=[...files.values()].filter(x=>x.kind==='file');
+ box.innerHTML='<section class="summary39"><small>Dernière lecture · '+stamp51(checked)+'</small><h2>'+list.length+' fichiers · '+fmt(list.reduce((n,x)=>n+x.size,0))+'</h2><p>'+(files.size-list.length)+' dossiers · Corbeille Nomade exclue</p></section>';
+ box.append(btn('download','Inventaire complet CSV',()=>csv51(null),'primary'));
+ const tip=document.createElement('p');tip.textContent='Comparaison locale des noms, tailles et dates. Un renommage apparaît comme un retrait et un ajout. Les 10 derniers relevés avec changements sont conservés, avec 1 000 lignes par relevé.';box.append(tip);
+ if(!history.length){const p=document.createElement('p');p.textContent='Aucun changement depuis le premier relevé.';box.append(p)}
+ for(const [index,entry] of history.entries()){
+ const d=document.createElement('details'),head=document.createElement('summary');d.open=index===0;head.textContent=stamp51(entry.at)+' · '+entry.total+' changement(s)';d.append(head);
+ d.append(btn('download','Exporter les changements',()=>csv51(entry)));
+ if(entry.total>entry.changes.length){const p=document.createElement('p');p.textContent='Seules les 1 000 premières lignes sont disponibles.';d.append(p)}
+ const host=document.createElement('div');host.className='diff51';
+ for(const x of entry.changes){const line=document.createElement('div'),tag=document.createElement('strong'),path=document.createElement('span'),size=document.createElement('small');tag.textContent=x.kind;path.textContent=x.path;
+ const desc=f=>!f?'—':f.kind==='directory'?'Dossier':fmt(f.size);size.textContent=desc(x.before)+' → '+desc(x.after);line.append(tag,path,size);host.append(line)}
+ d.append(host);box.append(d)
+ }
+}
+async function boot51(){
+ if(!window.indexedDB)return;if(portable)bar51();
+ const n=epoch51;
+ try{const row=await store51('get');if(!row||n!==epoch51||root||saved51)return;saved51=row;bar51();if(portable)return;if(page==='home'&&!document.querySelector('dialog[open]'))await resume51(false)}
+ catch{status51='Stockage local indisponible. Liaison possible pour la session.';bar51()}
+}
+function tick51(){if(document.hidden||!root)return;poll51();if(Date.now()-last51>=120000)scan51()}
+$('reportShortcut51').onclick=()=>{if(saved51)history51();else if(root)remember51();else pick()};
+setInterval(tick51,20000);
+document.addEventListener('visibilitychange',tick51);
+
+function pick(){if(portable)return phonePick();if(!window.showDirectoryPicker)return modal('Accès aux fichiers indisponible','<p>Enregistrez le fichier HTML sur votre ordinateur, puis ouvrez-le directement avec Chrome ou Edge, en dehors de la fenêtre intégrée à ChatGPT.</p>');if(jobs.some(j=>j.active))return toast('Attendez la fin des transferts.');showDirectoryPicker({id:'nomade',mode:'readwrite'}).then(pick51).catch(fail)}
 const current=()=>stack.at(-1),keyOf=a=>JSON.stringify(a.map(h=>h.name));
 async function load(){if(!root)return;let t=++token,arr=[],base=[...stack];try{for await(let h of current().values()){if(t!==token)return;if(base.length===1&&h.kind==='directory'&&isBin(h.name))continue;let route=[...base,h];arr.push({h,route,id:keyOf(route),kind:type(h)})}if(t===token){items=arr;chosen.clear();draw();let pending=arr.filter(x=>x.h.kind==='file');let worker=async()=>{while(pending.length&&t===token){let x=pending.pop();try{let f=await x.h.getFile();x.bytes=f.size;x.time=f.lastModified}catch{}}};await Promise.all(Array.from({length:4},worker));if(t===token&&['home','folder'].includes(page))render()}}catch(e){if(t===token)fail(e)}}
 function visit(route){stack=route;items=[];go('folder');load()}
@@ -37,7 +222,7 @@ if(page!=='swap'||!$('jobs')||!jobs.length)return;
 let host=$('jobs');for(let [n,j] of jobs.entries()){let el=host.children[n];if(!el){el=document.createElement('div');el.className='panel pad';host.append(el)}
 let speed=j.bytes/Math.max(.1,((j.end||performance.now())-j.start)/1000);
 el.innerHTML='<div class="line"><h3>'+esc(j.h.name)+'</h3><span class="'+(j.error?'err':'mut')+'">'+esc(j.paused&&j.active?'En pause':j.state)+'</span></div><small>'+(j.down?'Récupération':'Ajout')+' → '+esc(j.d.name)+' · '+j.count+' fichier(s) copié(s)</small><progress '+(j.active&&(!j.size||j.h.kind==='directory')?'':'max="'+(j.size||1)+'" value="'+(j.bytes||(!j.error&&!j.active&&j.start?1:0))+'"')+'></progress><div class="line"><small>'+fmt(j.bytes)+(j.h.kind==='file'?' / '+fmt(j.size):'')+(j.bytes?' · '+fmt(speed)+'/s en moyenne':'')+(j.active&&!j.paused&&j.h.kind==='file'&&speed>0&&j.bytes<j.size?' · ≈ '+Math.ceil((j.size-j.bytes)/speed)+' s restantes':'')+'</small></div>';
-if(j.active&&j.start)el.lastChild.append(btn('clock',j.paused?'Reprendre':'Pause',()=>{j.paused=!j.paused;renderTransfers()},'flat'));if(j.active)el.lastChild.append(btn('swap','Arrêter',()=>stop(j),'flat'));else if(j.error)el.lastChild.append('Les fichiers partiels peuvent rester dans la destination.');}}
+if(j.error&&second51&&root&&!j.ctl.signal.aborted)el.lastChild.append(btn('swap','Essayer l’autre espace',()=>fallback51(j)));if(j.active&&j.start)el.lastChild.append(btn('clock',j.paused?'Reprendre':'Pause',()=>{j.paused=!j.paused;renderTransfers()},'flat'));if(j.active)el.lastChild.append(btn('swap','Arrêter',()=>stop(j),'flat'));else if(j.error)el.lastChild.append('Les fichiers partiels peuvent rester dans la destination.');}}
 function empty(k,t,p){return '<div class="empty"><div class="ico">'+icon(k)+'</div><h3>'+esc(t)+'</h3><p>'+esc(p)+'</p></div>'}
 Object.assign(paths,{mail:'M3 4H21V20H3ZM3 5L12 12 21 5'});
 const mailLimit=18*1024*1024;
@@ -185,7 +370,7 @@ function tools50(files,rebuild,undo){
  action('stats','Plus lourds en premier',()=>rebuild([...files].sort((a,b)=>b.size-a.size)))}
  let names=btn('file','Copier la liste',()=>clip50(files.map(f=>f.name+' · '+fmt(f.size)).join('\n'),names),'flat');actions.append(names);
  const total=files.reduce((n,f)=>n+f.size,0),rate=$('rate50'),eta=$('eta50');
- rate.oninput=()=>{let seconds=total*8/(Number(rate.value)*1000000);eta.textContent=rate.value>0?'Durée théorique · '+(seconds<60?Math.ceil(seconds)+' s':seconds<3600?Math.ceil(seconds/60)+' min':(seconds/3600).toFixed(1)+' h'):'Indique un débit positif'};rate.oninput();
+ if(rate51?.up)rate.value=rate51.up.toFixed(2);rate.oninput=()=>{let seconds=total*8/(Number(rate.value)*1000000);eta.textContent=rate.value>0?'Durée théorique · '+(seconds<60?Math.ceil(seconds)+' s':seconds<3600?Math.ceil(seconds/60)+' min':(seconds/3600).toFixed(1)+' h'):'Indique un débit positif'};rate.oninput();
  const {groups,big}=packs50(files);
  if(groups.length>1||big.length){const host=$('packs50');host.hidden=false;host.innerHTML='<strong>Préparer les e-mails séparément</strong><p>Chaque bouton ouvre un message avec ses pièces jointes. Aucun envoi automatique.</p>';
  if(big.length){const p=document.createElement('p');p.className='danger';p.textContent='Hors limite, exclus des messages · '+big.map(f=>f.name).join(', ');host.append(p)}
@@ -205,7 +390,7 @@ function command41(){
  const commands=[['Partager des fichiers',()=>$('quickShare').click()],['Écrire un e-mail',()=>mailForm()],['Changer de thème',()=>$('night').click()]];
  if(lastPack.length)commands.push(['Reprendre le dernier partage',()=>$('resume41').click()],['Oublier la dernière sélection',()=>{lastPack=[];$('resume41').hidden=true;toast('Sélection oubliée. Originaux conservés.')}]);
  for(const [k,t] of [['dense41','Affichage compact'],['contrast41','Contraste renforcé']]){const on=document.body.classList.contains(k);commands.push([(on?'Désactiver':'Activer')+' · '+t,()=>display41(k,!on)])}
- if(!$('filter50').hidden)commands.push(['Filtrer les fichiers',filters50]);if(!portable)for(const [k,t] of Object.entries(pages))commands.push([t,()=>go(k)]);
+ commands.push(['Mes deux espaces',spaces51],['Tâches programmées',tasks51],['Mesurer la connexion',net51]);if(!$('filter50').hidden)commands.push(['Filtrer les fichiers',filters50]);if(!portable)for(const [k,t] of Object.entries(pages))commands.push([t,()=>go(k)]);
  const input=$('find41'),host=$('commands41');
  input.oninput=()=>{host.replaceChildren();for(const [name,fn] of commands)if(matchName(name,input.value))host.append(btn('list',name,()=>{$('modal').close();fn()},'flat'));if(!host.childElementCount)host.textContent='Aucune action trouvée.'};
  input.oninput();input.focus()
@@ -267,7 +452,7 @@ function phonePick(){
 }
 function phoneView(){
  $('title').textContent=portable?'Mes fichiers':'Ma sélection';$('q').placeholder='Recherche · ext:pdf -copie';$('q').disabled=false;
- $('view').innerHTML=(!pocket.length?'<section class="banner"><div><div class="over">NOMADE 5.0</div><h2>Partager depuis cet appareil</h2><p>Choisissez vos photos, vidéos ou documents pour les consulter et les envoyer.</p><button class="primary" id="phonePick">＋ Choisir des fichiers</button></div></section>':'<button class="primary" id="phonePick">＋ Ajouter des fichiers</button>')+'<p class="phoneHint">La sélection reste disponible jusqu’au rechargement. Retirer un fichier conserve l’original.'+(portable?' Pour gérer des dossiers, ouvrez ce site dans Chrome ou Edge sur PC.':'')+'</p><div id="phoneBulk" class="row"></div><div id="phoneList"></div>';
+ $('view').innerHTML=(!pocket.length?'<section class="banner"><div><div class="over">NOMADE 5.1</div><h2>Partager depuis cet appareil</h2><p>Choisissez vos photos, vidéos ou documents pour les consulter et les envoyer.</p><button class="primary" id="phonePick">＋ Choisir des fichiers</button></div></section>':'<button class="primary" id="phonePick">＋ Ajouter des fichiers</button>')+'<p class="phoneHint">La sélection reste disponible jusqu’au rechargement. Retirer un fichier conserve l’original.'+(portable?' Pour gérer des dossiers, ouvrez ce site dans Chrome ou Edge sur PC.':'')+'</p><div id="phoneBulk" class="row"></div><div id="phoneList"></div>';
  $('phonePick').onclick=phonePick;if(typeof window.showDirectoryPicker==='function')$('actions').append(btn('folder','Mode dossiers',()=>{go(root?'folder':'home')}));phoneRows()
 }
 function matchName(name,query){
@@ -334,6 +519,7 @@ function phoneRows(){
 }
 
 function draw(){
+updateSpaces51();
 $('filter50').hidden=!portable&&!['home','folder','selection','star','clock'].includes(page);
 $('q').title='Combinez des mots, ext:jpg,png et -copie pour exclure un terme.';
 $("rail").classList.remove("expanded");$("menuToggle").setAttribute("aria-expanded","false");
@@ -343,7 +529,7 @@ let v=$('view'),a=$('actions');v.replaceChildren();a.replaceChildren();$('q').di
 renderTransfers();
 if(portable||page==='selection')return phoneView();
 if(page==='trash'){binPage(v,a);return}if(page==='stats'){analysisPage(v,a);return}if(page==='tools'){tools(v);return}if(page==='swap'){a.append(btn('download','Rapport',exportJobs));a.append(btn('refresh','Masquer les terminés',()=>{jobs=ongoing();draw()}));v.innerHTML='<p>Débit moyen de la copie locale. Vérifiez l’envoi Internet dans votre service cloud.</p><div id="jobs"></div>';if(!jobs.length)$('jobs').innerHTML='<div class="panel">'+empty('swap','Aucun transfert','Les copies de cette session apparaîtront ici.')+'</div>';renderTransfers();return}
-if(page==='settings'){v.innerHTML='<div class="panel pad"><h2>Dossier synchronisé</h2><p>'+esc(root?root.name:'Aucun dossier lié')+'</p><div id="manage" class="row"></div></div><div class="panel pad"><h2>Copies simultanées</h2><p>Plusieurs fichiers indépendants peuvent être copiés en parallèle. Un dossier compte comme une seule tâche. Testez selon votre disque et votre connexion.</p><select aria-label="Copies simultanées" id="lanes"><option value="1">1 · Économie</option><option value="2">2 · Équilibré</option><option value="4">4 · Intensif</option></select></div><div class="panel pad"><h2>Vie privée</h2><p>Les favoris, les récents et le lien au dossier sont conservés pendant cette session. Le thème, la vue et le nombre de copies sont mémorisés localement. Les fichiers et dossiers restent dans les emplacements choisis.</p><button id="guide">Guide de connexion</button></div>';$('manage').append(btn('folder','Lier un dossier',pick,'primary'));if(root)$('manage').append(btn('refresh','Délier',()=>{if(ongoing().length)return toast('Transferts en cours.');clearStats();token++;root=null;stack=[];stars=[];recent=[];items=[];jobs=[];go('home')}));$('lanes').value=parallel;$('lanes').onchange=e=>{parallel=+e.target.value;save();pump()};$('guide').onclick=help;return}
+if(page==='settings'){v.innerHTML='<div class="panel pad"><h2>Dossier synchronisé</h2><p>'+esc(root?root.name:'Aucun dossier lié')+'</p><div id="manage" class="row"></div></div><div class="panel pad"><h2>Copies simultanées</h2><p>Plusieurs fichiers indépendants peuvent être copiés en parallèle. Un dossier compte comme une seule tâche. Testez selon votre disque et votre connexion.</p><select aria-label="Copies simultanées" id="lanes"><option value="1">1 · Économie</option><option value="2">2 · Équilibré</option><option value="4">4 · Intensif</option></select></div><div class="panel pad"><h2>Vie privée</h2><p>Les favoris et les récents sont temporaires. Le dossier mémorisé et ses relevés restent dans ce profil de navigateur jusqu’à leur oubli ou à la suppression des données du site. La liste se rafraîchit toutes les 20 secondes et les sous-dossiers sont comparés toutes les 2 minutes tant que la page est visible. Aucun transfert entre appareils par Nomade. Le thème, la vue et le nombre de copies sont mémorisés localement. Les fichiers et dossiers restent dans les emplacements choisis.</p><button id="guide">Guide de connexion</button></div>';$('manage').append(btn('folder','Lier un dossier',pick,'primary'));if(root)$('manage').append(btn('refresh',attached51?'Oublier ce dossier':'Délier',()=>attached51?forget51():detach51()));$('lanes').value=parallel;$('lanes').onchange=e=>{parallel=+e.target.value;save();pump()};$('guide').onclick=help;return}
 if(!root&&['home','folder'].includes(page)){v.append($('hero').content.cloneNode(true));$('connect').onclick=pick;$('connect').parentNode.append(btn('file','Choisir des fichiers',phonePick))}else if(root){a.append(btn('refresh','Actualiser',()=>{clearStats();load()}),btn('upload','Ajouter',add,'primary'));if(page==='folder')a.append(btn('folder','Nouveau dossier',mkdir));if(page==='folder'||page==='home'){let c=document.createElement('div');c.id='crumbs';c.className='row';stack.forEach((h,i)=>{if(i)c.append(' / ');c.append(btn('folder',h.name,()=>visit(stack.slice(0,i+1)),'flat crumb'))});v.append(c)}}
 if(page==='home'){if(root)overview(v);let cats=document.createElement('div');cats.className='tile';for(let [k,[t,b,f]] of Object.entries(types)){let c=btn(k,t,()=>{if(!root)return pick();chosen.clear();filter=filter===k?'':k;limit=100;draw()},filter===k?'active':'');c.innerHTML='<span class="ico" style="--bg:'+b+';--ink:'+f+'">'+icon(k)+'</span>'+t+'<small>'+(root?items.filter(x=>x.kind===k).length:'')+'</small>';cats.append(c)}v.append(cats);if(!root){intro(v);return}}
 if(root&&['folder','home'].includes(page)){let expl=document.createElement('p');expl.textContent='Ouvrez un dossier pour voir ses fichiers. Supprimer déplace les fichiers dans la corbeille. Utilisez Taille pour inspecter un dossier et Supprimer le dossier pour le placer dans la corbeille.';v.append(expl)}let box=document.createElement('div');box.innerHTML='<div class="line"><h2 id="subtitle"></h2><div class="row"><select id="sort" aria-label="Tri"><option value="az">Nom croissant</option><option value="za">Nom décroissant</option><option value="type">Type</option><option value="size">Plus lourds</option><option value="date">Plus récents</option></select><button class="flat" id="layout" title="Changer de vue">'+icon(grid?'list':'grid')+'</button></div></div><div id="bulk" class="row"></div><div class="panel" id="files"></div><div id="more"></div>';v.append(box);
@@ -597,7 +783,228 @@ $('install').onclick=async()=>{if(installEvent){await installEvent.prompt();inst
 addEventListener('appinstalled',()=>$('install').hidden=true);
 let tab=new URLSearchParams(location.search).get('tab');if(!portable&&['stats','tools'].includes(tab))page=tab;
 
-function online(){$('net').textContent=navigator.onLine?'Réseau disponible':'Hors connexion'}online();addEventListener('online',online);addEventListener('offline',online);addEventListener('beforeunload',e=>{if(changing||ongoing().length){e.preventDefault();e.returnValue=''}});addEventListener('dragover',e=>e.preventDefault());addEventListener('drop',e=>e.preventDefault());setInterval(()=>{if(ongoing().length)renderTransfers()},650);draw();
+let rate51=null,testing51=null;
+function grade51(rate){return rate>=50?'Très bon':rate>=15?'Bon':rate>=5?'Moyen':'Faible'}
+function seconds51(size,rate){
+ const n=Math.ceil(size*8/(rate*1e6));return n>=3600?Math.floor(n/3600)+' h '+Math.ceil(n%3600/60)+' min':n>=60?Math.floor(n/60)+' min '+n%60+' s':n+' s'
+}
+function net51(){
+ modal('Test de connexion','<p>Mesure indicative avec Cloudflare. Le test utilise jusqu’à 14 Mo de données artificielles. Cloudflare reçoit ton adresse IP. Aucun fichier personnel n’est utilisé.</p><div class="rates51"><div>Réception<strong id="down51">—</strong><small id="downNote51"></small></div><div>Envoi<strong id="up51">—</strong><small id="upNote51"></small></div><div>Latence<strong id="ping51">—</strong><small>Aller-retour HTTP</small></div></div><p id="step51" role="status"></p><div class="row"><button id="run51" class="primary">Lancer le test</button><button id="abort51" hidden>Arrêter</button></div><label class="netSize51">Taille à transférer (Mo)<input type="number" id="amount51" min="0" value="1000"></label><p id="estimate51"></p><small>Le débit réel varie selon le service, le réseau et le disque. Ce test ne mesure pas une copie locale.</small>');
+ const box=$('step51'),start=$('run51'),cancel=$('abort51'),size=$('amount51'),est=$('estimate51');
+ const show=r=>{for(const k of ['up','down']){$(k+'51').textContent=r[k]?r[k].toFixed(1)+' Mbit/s':'—';$(k+'Note51').textContent=r[k]?grade51(r[k]):'Non mesuré'}
+ $('ping51').textContent=r.ping!=null?r.ping+' ms':'—';est.textContent=+size.value>0?['down','up'].filter(k=>r[k]).map(k=>(k==='up'?'Envoi':'Réception')+' ≈ '+seconds51(+size.value*1e6,r[k])).join(' · '):''};
+ if(rate51){show(rate51);box.textContent='Dernière mesure · '+stamp51(rate51.at)}
+ size.oninput=()=>{if(rate51)show(rate51)};
+ start.onclick=async()=>{
+ if(testing51)return;const ctl=new AbortController();testing51=ctl;const r={at:Date.now()};
+ const alive=()=>!ctl.signal.aborted&&box.isConnected&&$('modal').open;
+ const timer=setInterval(()=>{if(!alive())ctl.abort()},400);
+ const run=async(bytes,up=false)=>{
+ const payload=up?new Uint8Array(bytes):null,url='https://speed.cloudflare.com/'+(up?'__up':'__down?bytes='+bytes),t=performance.now();
+ const response=await fetch(url,{method:up?'POST':'GET',body:payload,signal:AbortSignal.any([ctl.signal,AbortSignal.timeout(20000)]),cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer',redirect:'error'});
+ if(!response.ok)throw Error();const data=await response.arrayBuffer();if(!up&&data.byteLength!==bytes)throw Error();return Math.max(1,performance.now()-t)};
+ start.disabled=true;cancel.hidden=false;cancel.onclick=()=>ctl.abort();show(r);
+ try{
+ box.textContent='Mesure de latence…';const p=[];for(let i=0;i<3;i++)p.push(await run(1));r.ping=Math.round(p.sort((a,b)=>a-b)[1]);if(alive())show(r)
+ }catch{}
+ for(const k of ['down','up']){
+ if(!alive())break;box.textContent=k==='up'?'Test de téléversement…':'Test de téléchargement…';
+ try{const up=k==='up';let bytes=up?500000:1000000,ms=await run(bytes,up);r[k]=bytes*8/ms/1000;
+ if(ms<800&&alive()){bytes=up?4000000:8000000;ms=await run(bytes,up);r[k]=bytes*8/ms/1000}
+ }catch{}if(alive())show(r)
+ }
+ clearInterval(timer);testing51=null;cancel.hidden=true;start.disabled=false;
+ if(alive()){rate51=r;show(r);box.textContent=r.up&&r.down?'Mesure terminée. Les estimations de partage utilisent ce débit montant.':'Mesure incomplète. Le réseau ou le navigateur peut bloquer le test.';if(r.up&&$('speed')){$('speed').value=r.up.toFixed(2);$('speed').oninput()}}
+ else if(box.isConnected)box.textContent='Test arrêté.'
+ };
+}
+const planKey51='nomade-tasks-'+(location.pathname||'/').replace(/index\.html$/,'');
+let due51=false;
+function planDB51(op,value){
+ return new Promise((ok,bad)=>{
+ const req=indexedDB.open(planKey51,1);req.onupgradeneeded=()=>req.result.createObjectStore('list',{keyPath:'id'});req.onerror=()=>bad(req.error);
+ req.onsuccess=()=>{const db=req.result,tx=db.transaction('list',op==='getAll'||op==='get'?'readonly':'readwrite');let result;
+ tx.oncomplete=()=>{db.close();ok(result)};tx.onabort=()=>{db.close();bad(tx.error)};
+ try{let store=tx.objectStore('list'),r=op==='getAll'?store.getAll():store[op](value);r.onsuccess=()=>result=r.result}catch(e){db.close();bad(e)}
+ }
+ })
+}
+const taskLock51=(id,fn)=>navigator.locks?navigator.locks.request(planKey51+id,{ifAvailable:true},lock=>lock?fn():null):Promise.resolve(null);
+function badge51(rows){let n=rows.filter(t=>!t.done).length;$('planner51').textContent='Tâches'+(n?' · '+n:'')}
+async function tasks51(){
+ modal('Tâches programmées','<div id="cloud51"><strong>Sans navigateur · Windows</strong><p>Copie vers un dossier local ou synchronisé à une date précise. Import dans Windows nécessaire.</p><button class="primary" id="win51">Créer une tâche Windows</button><p>Pour un envoi par e-mail même PC éteint, ajoute tes pièces jointes dans <a href="https://mail.google.com/mail/?view=cm&fs=1" target="_blank" rel="noopener noreferrer">Gmail ↗</a>, puis choisis « Programmer l’envoi » dans le menu du bouton Envoyer.</p></div><h3>Dans le navigateur</h3><div class="row"><button id="newTask51">＋ Programmer</button><button id="checkTask51">Actualiser</button></div><p>Horaires locaux. Garde Nomade ouvert et l’appareil éveillé. Une tâche manquée est proposée à la prochaine ouverture. Les autorisations peuvent être redemandées.</p><div id="taskList51">Chargement…</div>');
+ $('win51').onclick=windows51;$('newTask51').onclick=()=>create51();$('checkTask51').onclick=tasks51;
+ const host=$('taskList51');try{const rows=await planDB51('getAll');if(!host.isConnected)return;badge51(rows);host.replaceChildren();
+ if(!rows.length)host.textContent='Aucune tâche dans ce navigateur. Les tâches Windows se consultent dans le Planificateur de tâches.';
+ for(const t of rows.sort((a,b)=>a.at-b.at)){
+ const d=document.createElement('section');d.className='task51';
+ d.innerHTML='<strong>'+esc(new Date(t.at).toLocaleString('fr'))+' · '+esc(t.mode==='mail'?'E-mail à préparer':'Copie vers '+t.dest.name)+'</strong><p>'+esc(t.files.map(x=>x.name).join(' · '))+'</p><small>'+esc(t.state)+'</small><div class="row"></div>';
+ const actions=d.querySelector('.row');
+ if(!t.done)actions.append(btn('clock',t.mode==='mail'?'Ouvrir le brouillon':'Lancer maintenant',()=>manual51(t)));
+ actions.append(btn('trash',t.done?'Effacer la ligne':'Annuler la tâche',async()=>{if(!confirm('Retirer cette tâche de la liste ? Les originaux ne seront pas modifiés.'))return;await taskLock51(t.id,()=>planDB51('delete',t.id));tasks51()},'flat danger'));host.append(d)
+ }
+ }catch{host.textContent='Stockage local des tâches indisponible.'}
+}
+function create51(){
+ const handles=typeof window.showOpenFilePicker==='function'&&typeof window.showDirectoryPicker==='function';
+ modal('Programmer une tâche','<div class="yt41"><label>Opération<select id="op51">'+(handles?'<option value="copy">Copie vers un dossier</option>':'')+'<option value="mail">Préparer un e-mail</option></select></label><label>Date et heure sur cet appareil<input type="datetime-local" id="when51"></label><button id="select51">Choisir les fichiers</button><small id="picked51"></small><input type="file" id="fallback51" multiple hidden><div class="row" id="destination51"><button id="dest51">Dossier de destination</button><button id="linked51">Dossier lié</button></div><strong id="destName51"></strong><p id="explain51"></p><button class="primary" id="plan51">Programmer</button><small role="status" id="planStatus51"></small></div>');
+ let files=[],dest=null;
+ const op=$('op51'),status=$('planStatus51'),save=$('plan51'),date=$('when51'),n=new Date(Date.now()+600000);
+ date.value=new Date(n.getTime()-n.getTimezoneOffset()*60000).toISOString().slice(0,16);
+ const update=()=>{$('destination51').hidden=op.value==='mail';$('linked51').hidden=!root;$('destName51').textContent=op.value==='copy'&&dest?'Destination · '+dest.name:'';
+ $('picked51').textContent=files.map(x=>x.name+' ('+fmt(x.size)+')').join(' · ');
+ $('explain51').textContent=op.value==='mail'?'Un rappel ouvrira la préparation des pièces jointes à ta demande. Aucun envoi sans confirmation.'+(handles?'':' Sur cet appareil, une copie des pièces jointes est conservée localement jusqu’au retrait de la tâche.'):'Choisis un dossier OneDrive déjà synchronisé pour déclencher son envoi par OneDrive après la copie. Nomade contrôle la copie locale uniquement. Aucun remplacement.'};
+ op.onchange=update;update();
+ const capture=async arr=>{files=await Promise.all(arr.map(async h=>{const f=handles?await h.getFile():h;return {h,name:f.name,size:f.size,time:f.lastModified}}));if(save.isConnected)update()};
+ $('select51').onclick=async()=>{try{if(handles)await capture(await showOpenFilePicker({multiple:true}));else $('fallback51').click()}catch(e){if(e.name!=='AbortError')status.textContent=e.message}};
+ $('fallback51').onchange=e=>capture([...e.target.files]);$('linked51').onclick=()=>{dest=root;update()};
+ $('dest51').onclick=async()=>{try{dest=await showDirectoryPicker({mode:'readwrite'});if(save.isConnected)update()}catch(e){if(e.name!=='AbortError')status.textContent=e.message}};
+ save.onclick=async()=>{
+ const at=new Date(date.value).getTime(),mode=op.value;
+ if(!files.length||!(at>Date.now())||(mode==='copy'&&!dest)){status.textContent='Vérifie les fichiers, la destination et la date future.';return}
+ if(mode==='mail'&&(files.length>30||files.reduce((s,f)=>s+f.size,0)>mailLimit)){status.textContent='Limite de 30 pièces jointes et 18 Mo.';return}
+ if(mode==='copy'&&(files.some(x=>isBin(x.name))||new Set(files.map(x=>x.name.toLowerCase())).size!==files.length)){status.textContent='Vérifie les noms réservés ou en double.';return}
+ if(!navigator.locks){status.textContent='Planification non prise en charge par ce navigateur.';return}
+ if(!confirm((mode==='copy'?'Copier vers « '+dest.name+' » ? Ce dossier peut être partagé en ligne.':'Préparer un e-mail ?')+'\n'+new Date(at).toLocaleString('fr')+'\n'+files.map(x=>x.name).join('\n')+'\nNomade mémorisera la tâche sur ce profil.'))return;
+ save.disabled=true;try{await planDB51('put',{id:crypto.randomUUID(),mode,files,dest:mode==='copy'?dest:null,at,state:'Prévue',next:0,done:false,held:false});if(save.isConnected)tasks51();tickTasks51()}catch{save.disabled=false;status.textContent='Impossible de mémoriser cette tâche.'}
+ }
+}
+async function getFiles51(t){
+ const list=[];for(const x of t.files.slice(t.next)){
+ const f=x.h.kind==='file'?await x.h.getFile():x.h;
+ if(f.name!==x.name||f.size!==x.size||f.lastModified!==x.time)throw Error('Source modifiée. Reprogramme la tâche.');
+ list.push(f)
+ }return list
+}
+async function run51(id,manual=false){
+ return taskLock51(id,async()=>{
+ const t=await planDB51('get',id);if(!t||t.done||(!manual&&(t.at>Date.now()||t.held)))return;
+ try{
+ if(!manual&&t.mode==='mail')throw Error('E-mail à préparer. Ouvre Tâches.');
+ if(!manual&&Date.now()-t.at>60000)throw Error('Heure dépassée. Validation requise.');
+ if(ongoing().length||changing)throw Error('Transfert en cours. Relance après sa fin.');
+ t.held=true;t.state='En cours ou interrompue · vérifier avant de relancer';await planDB51('put',t);
+ const list=await getFiles51(t);
+ if(t.mode==='mail'){if(!$('taskList51')||!$('modal').open)throw Error('Rouvre la tâche.');$('modal').close();mailForm(list,true);t.state='Brouillon ouvert · envoi non vérifié';await planDB51('put',t);return}
+ if(await t.dest.queryPermission({mode:'readwrite'})!=='granted')throw Error('Autorisation de destination requise.');
+ for(const file of list){
+ await noConflict(t.dest,file.name);
+ const h=await t.dest.getFileHandle(file.name,{create:true}),out=await h.createWritable();
+ await file.stream().pipeTo(out);
+ if((await h.getFile()).size!==file.size)throw Error('Taille incorrecte. Vérifie la destination.');
+ t.next++;await planDB51('put',t)
+ }
+ t.done=true;t.state='Copie locale terminée · '+stamp51(Date.now())+'. Synchronisation cloud à vérifier.';t.files=t.files.map(({name})=>({name}));t.dest={name:t.dest.name};
+ }catch(e){t.held=true;t.state=e.message||'Autorisation nécessaire.'}
+ await planDB51('put',t);toast(t.state);if($('taskList51')&&$('modal').open)tasks51();poll51()
+ })
+}
+async function manual51(t){
+ try{if(t.mode==='copy'&&!confirm('Lancer maintenant vers « '+t.dest.name+' » ?'))return;
+ const handles=t.files.slice(t.next).map(x=>[x.h,'read']);if(t.dest)handles.unshift([t.dest,'readwrite']);
+ for(const [h,mode] of handles)if(h.requestPermission&&await h.requestPermission({mode})!=='granted')throw Error('Autorisation requise. Relance depuis Tâches.');
+ await run51(t.id,true)}catch(e){alert(e.message)}
+}
+async function tickTasks51(){
+ if(due51||!window.indexedDB||!navigator.locks)return;due51=true;
+ try{const rows=await planDB51('getAll');badge51(rows);for(const t of rows)if(!t.held&&!t.done&&t.at<=Date.now())await run51(t.id)}
+ catch{}finally{due51=false}
+}
+function validWin51(s){
+ return /^[a-z]:\\[^\\]/i.test(s)&&!/[<>:"|?*%\x00-\x1f]/.test(s.slice(2))&&!s.slice(3).split('\\').some(part=>!part||/[. ]$/.test(part)||/^(con|prn|aux|nul|com\d|lpt\d)(\.|$)/i.test(part))
+}
+function xml51(source,dest,names,date){
+ if(!validWin51(source)||!validWin51(dest)||source.toLowerCase()===dest.toLowerCase()||!names.length||names.some(n=>!validWin51('C:\\'+n)||n.includes('\\'))||!/^\d{4}-\d\d-\d\dT\d\d:\d\d$/.test(date))throw Error('Vérifie les chemins Windows, la date et les fichiers.');
+ const args=[source,dest,...names].map(s=>'"'+s+'"').join(' ')+' /XC /XN /XO /Z /R:2 /W:10 /XJ /COPY:DAT';
+ if(args.length>7000)throw Error('Réduis le nombre de fichiers.');
+ const encode=s=>s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
+ return '<?xml version="1.0" encoding="UTF-16"?>\r\n<Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task"><RegistrationInfo><Description>Nomade · Copie des fichiers choisis sans remplacer les fichiers existants. Vérifier la synchronisation du fournisseur après la copie.</Description></RegistrationInfo><Triggers><TimeTrigger><StartBoundary>'+date+':00</StartBoundary><Enabled>true</Enabled></TimeTrigger></Triggers><Principals><Principal id="User"><LogonType>InteractiveToken</LogonType><RunLevel>LeastPrivilege</RunLevel></Principal></Principals><Settings><MultipleInstancesPolicy>IgnoreNew</MultipleInstancesPolicy><DisallowStartIfOnBatteries>false</DisallowStartIfOnBatteries><StopIfGoingOnBatteries>false</StopIfGoingOnBatteries><StartWhenAvailable>true</StartWhenAvailable><Enabled>true</Enabled><ExecutionTimeLimit>PT24H</ExecutionTimeLimit></Settings><Actions Context="User"><Exec><Command>%SystemRoot%\\System32\\robocopy.exe</Command><Arguments>'+encode(args)+'</Arguments></Exec></Actions></Task>'
+}
+function windows51(){
+ modal('Navigateur fermé · Windows','<div class="yt41"><p>Programme une copie ponctuelle. Pour téléverser, choisis un dossier OneDrive déjà synchronisé. Le PC doit être allumé, ta session ouverte et OneDrive actif pour l’envoi en ligne.</p><label>1. Fichiers d’un même dossier<input type="file" id="winFiles51" multiple></label><small id="winList51"></small><label>2. Chemin du dossier source<input id="winSrc51" placeholder="C:\\Users\\Moi\\Documents"></label><label>3. Chemin du dossier de destination<input id="winDst51" placeholder="C:\\Users\\Moi\\OneDrive\\Dépôt"></label><small>Copie les chemins depuis l’Explorateur Windows. Le navigateur masque le chemin réel. Vérifie les deux dossiers.</small><label>4. Heure locale<input id="winTime51" type="datetime-local"></label><button class="primary" id="winCreate51">Télécharger la tâche Windows (.xml)</button><div id="winStatus51" role="status"></div><p>5. Ouvre le Planificateur de tâches Windows, sélectionne « Importer une tâche », choisis ce XML puis vérifie la date, ton compte et l’action avant de valider. Le fichier XML seul ne lance rien. Ne change pas le compte et ne coche pas les privilèges élevés.</p><small>Le XML contient les chemins et noms, pas les fichiers. Garde-le privé. La tâche copie les versions présentes à l’heure prévue et ignore les noms déjà présents à destination. Gère ou annule cette tâche dans Windows.</small></div>');
+ const pick=$('winFiles51');pick.onchange=()=>$('winList51').textContent=Array.from(pick.files,f=>f.name).join(' · ');
+ $('winCreate51').onclick=()=>{try{
+ const path=id=>$(id).value.trim().replace(/^"|"$/g,'').replace(/\\+$/,''),date=$('winTime51').value;
+ if(!(new Date(date).getTime()>Date.now()))throw Error('Choisis une date future.');
+ const xml=xml51(path('winSrc51'),path('winDst51'),Array.from(pick.files,f=>f.name),date);
+ const bytes=new Uint8Array(2+2*xml.length);bytes.set([255,254]);const v=new DataView(bytes.buffer);for(let i=0;i<xml.length;i++)v.setUint16(2+i*2,xml.charCodeAt(i),true);
+ const a=document.createElement('a'),url=URL.createObjectURL(new Blob([bytes],{type:'application/xml'}));a.href=url;a.download='Nomade-'+date.replace(':','h')+'.xml';a.click();setTimeout(()=>URL.revokeObjectURL(url),60000);$('winStatus51').textContent='XML préparé. Importe-le dans Windows pour activer la tâche.'
+ }catch(e){$('winStatus51').textContent=e.message}}
+}
+$('netTest51').onclick=net51;$('planner51').onclick=tasks51;
+setInterval(tickTasks51,15000);tickTasks51();
+
+let second51=null,otherSaved51=null,side51=[[],[]],listing51=0;
+const otherDB51=(op,value)=>store51(op,value,syncKey+'-second');
+async function loadOther51(){
+ if(portable||!window.indexedDB)return;
+ try{const row=await otherDB51('get');if(!row||second51)return;otherSaved51=row;
+ if(await row.handle.queryPermission({mode:'readwrite'})==='granted'&&!second51)second51=row.handle;
+ updateSpaces51()}catch{}
+}
+function updateSpaces51(){$('spaces51').textContent='Espaces'+(root&&second51?' · 2':'')}
+async function selectOther51(reconnect=false){
+ try{const h=reconnect?otherSaved51.handle:await showDirectoryPicker({id:'nomade-secondary',mode:'readwrite'});
+ if(reconnect&&await h.requestPermission({mode:'readwrite'})!=='granted')throw Error('Accès au second dossier refusé.');
+ if(root&&await root.isSameEntry(h))throw Error('Choisis deux emplacements différents.');
+ if(!reconnect){
+ if(otherSaved51&&!confirm('Remplacer le deuxième lien mémorisé ? Les fichiers resteront en place.'))return;
+ const prev=otherSaved51;
+ if(confirm('Mémoriser le lien vers « '+h.name+' » dans ce profil de navigateur ?')){
+ const saved={id:crypto.randomUUID(),handle:h};await otherDB51('set',saved);otherSaved51=saved
+ }else if(prev){await otherDB51('forget',prev);otherSaved51=null}
+ }
+ second51=h;side51[1]=[];updateSpaces51();spaces51()
+ }catch(e){if(e.name!=='AbortError')alert(e.message)}
+}
+function spaces51(){
+ modal('Mes deux espaces','<p>Choisis deux dossiers locaux ou déjà synchronisés par tes fournisseurs cloud. Les copies conservent les originaux et ignorent le remplacement des fichiers existants.</p><div id="twins51"></div><small>La capacité cloud dépend du fournisseur. Nomade ne peut pas mesurer le quota en ligne ni confirmer la fin du téléversement.</small>');
+ const box=$('twins51');const turn=++listing51;
+ if(portable){box.innerHTML='<p>Ce navigateur ne permet pas de garder deux dossiers ouverts. Utilise Chrome ou Edge sur PC. Sur mobile, choisis tes fichiers et partage-les via l’application de stockage.</p>';return}
+ const spaces=[root,second51];
+ spaces.forEach((base,i)=>{
+ const d=document.createElement('section');d.className='space51';
+ if(side51[i][0]!==base)side51[i]=base?[base]:[];
+ const path=side51[i],dir=path.at(-1),dest=spaces[1-i];
+ d.innerHTML='<small>Espace '+(i+1)+'</small><h3>'+esc(dir?path.map(h=>h.name).join(' / '):'Non connecté')+'</h3><div class="row"></div><div class="spaceFiles51"></div>';box.append(d);
+ const bar=d.querySelector('.row'),host=d.lastChild;
+ bar.append(btn('folder',base?'Changer':'Lier',()=>{if(i)selectOther51();else{$('modal').close();pick()}}));
+ if(!base&&i&&otherSaved51)bar.append(btn('refresh','Reconnecter '+otherSaved51.handle.name,()=>selectOther51(true)));
+ if(!base&&!i&&saved51)bar.append(btn('refresh','Reconnecter',()=>{$('modal').close();resume51(true)}));
+ if(i&&(base||otherSaved51))bar.append(btn('trash','Délier',async()=>{if(!confirm('Oublier le deuxième lien ? Les fichiers resteront intacts.'))return;try{if(otherSaved51)await otherDB51('forget',otherSaved51);second51=null;otherSaved51=null;updateSpaces51();spaces51()}catch(e){alert(e.message)}},'flat'));
+ if(!dir)return;
+ if(path.length>1)bar.append(btn('folder','Remonter',()=>{path.pop();spaces51()},'flat'));
+ const chosen=new Set();
+ const copyTo=btn('swap','Copier vers '+(i?'1':'2'),async()=>{
+ const to=side51[1-i].at(-1);if(!to||!chosen.size||turn!==listing51)return;
+ if(!confirm('Copier '+chosen.size+' élément(s) vers « '+side51[1-i].map(h=>h.name).join(' / ')+' » ? Ce dossier peut être partagé en ligne.'))return;
+ try{if(await to.requestPermission({mode:'readwrite'})!=='granted')throw Error('Accès refusé.');
+ if(await dir.isSameEntry(to))throw Error('Source et destination identiques.');
+ $('modal').close();enqueue([...chosen],to,!!i);go('swap')}catch(e){alert(e.message)}
+ },'primary');bar.append(copyTo);copyTo.disabled=true;
+ const reload=btn('refresh','Actualiser',spaces51,'flat');bar.append(reload);
+ host.textContent='Lecture…';
+ (async()=>{let rows=[];for await(const h of dir.values()){if(!box.isConnected||turn!==listing51)return;if(!isBin(h.name))rows.push(h)}
+ rows.sort((a,b)=>a.name.localeCompare(b.name,'fr',{numeric:true}));host.replaceChildren();
+ const input=document.createElement('input');input.type='search';input.placeholder='Filtrer '+rows.length+' éléments';input.setAttribute('aria-label','Rechercher dans '+dir.name);host.append(input);
+ const list=document.createElement('div');host.append(list);
+ const show=()=>{list.replaceChildren();let visible=rows.filter(h=>matchName(h.name,input.value));if(!visible.length)list.textContent='Aucun élément';
+ for(const h of visible.slice(0,300)){const line=document.createElement('div'),c=document.createElement('input');c.type='checkbox';c.checked=chosen.has(h);c.disabled=!dest;c.setAttribute('aria-label','Sélectionner '+h.name);c.onchange=()=>{c.checked?chosen.add(h):chosen.delete(h);copyTo.disabled=!chosen.size;copyTo.textContent='Copier vers '+(i?'1':'2')+' ('+chosen.size+')'};
+ const label=btn(h.kind==='directory'?'folder':'file',h.name,()=>{if(h.kind==='directory'){path.push(h);spaces51()}else c.click()},'flat');line.append(c,label);list.append(line)}
+ if(visible.length>300)list.append('Affichage limité aux 300 premiers résultats. Affine le filtre.')};
+ input.oninput=show;show()
+ })().catch(e=>{host.textContent='Accès indisponible. Reconnecte ce dossier.'})
+ })
+}
+async function fallback51(j){
+ try{const to=await second51.resolve(j.d)!==null?root:second51;if(!to||await j.d.isSameEntry(to))return alert('Choisis une autre destination dans Espaces.');
+ if(!confirm('Réessayer la copie de « '+j.h.name+' » vers « '+to.name+' » ? Cette destination peut être partagée en ligne.'))return;
+ if(await to.requestPermission({mode:'readwrite'})!=='granted')throw Error('Accès refusé.');enqueue([j.h],to,false)
+ }catch(e){alert(e.message)}
+}
+$('spaces51').onclick=spaces51;loadOther51();
+
+function online(){$('net').textContent=navigator.onLine?'Réseau disponible':'Hors connexion'}online();addEventListener('online',online);addEventListener('offline',online);addEventListener('beforeunload',e=>{if(changing||ongoing().length){e.preventDefault();e.returnValue=''}});addEventListener('dragover',e=>e.preventDefault());addEventListener('drop',e=>e.preventDefault());setInterval(()=>{if(ongoing().length)renderTransfers()},650);draw();boot51();
 
 
 
