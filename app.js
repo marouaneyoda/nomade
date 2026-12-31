@@ -1,4 +1,5 @@
-/* nomade-release-600 */
+/* nomade-release-700 */
+if(/(?:^#|&)access_token=/.test(location.hash))history.replaceState(null,'',location.pathname+location.search);
 const $=id=>document.getElementById(id),paths={home:'M3 10L12 3 21 10V21H15V14H9V21H3Z',folder:'M2 6Q2 4 4 4H9L12 7H20Q22 7 22 9V18Q22 20 20 20H4Q2 20 2 18Z',star:'M12 2L15 9 22 10 17 15 18 22 12 18 6 22 7 15 2 10 9 9Z',swap:'M3 7H21L16 2M21 17H3L8 22',clock:'M22 12A10 10 0 1 1 2 12 10 10 0 1 1 22 12M12 6V12L16 15',settings:'M3 7H9M13 7H21M3 17H15M19 17H21M9 4V10H13V4ZM15 14V20H19V14Z',plus:'M12 4V20M4 12H20',search:'M18 10A8 8 0 1 1 2 10 8 8 0 1 1 18 10M16 16L22 22',help:'M22 12A10 10 0 1 1 2 12 10 10 0 1 1 22 12M9 9A3 3 0 1 1 13 12L12 14M12 18h.1',upload:'M12 16V3L6 9M12 3L18 9M3 15V21H21V15',download:'M12 3V16L6 10M12 16L18 10M3 16V21H21V16',file:'M5 2H14L20 8V22H5ZM14 2V8H20M9 13H16M9 17H15',image:'M3 3H21V21H3ZM3 17L9 11 14 16 17 13 21 17M15 8h1',video:'M3 5H16V19H3ZM16 10L22 6V18L16 14Z',music:'M9 18V5L21 3V16M9 18A3 3 0 1 1 3 18 3 3 0 1 1 9 18M21 16A3 3 0 1 1 15 16 3 3 0 1 1 21 16',grid:'M3 3H10V10H3ZM14 3H21V10H14ZM3 14H10V21H3ZM14 14H21V21H14Z',list:'M3 5H21M3 12H21M3 19H21',refresh:'M20 10A8 8 0 1 0 19 17M20 4V10H14'};
 const icon=k=>'<svg aria-hidden="true" viewBox="0 0 24 24"><path d="'+paths[k]+'"/></svg>',esc=t=>String(t).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'),btn=(k,t,fn,cls='')=>{let b=document.createElement('button');b.innerHTML=icon(k)+esc(t);b.className=cls;b.onclick=fn;return b},fmt=n=>{let i=Math.min(4,Math.floor(Math.log(Math.max(1,n))/Math.log(1024)));return (n/1024**i).toLocaleString('fr',{maximumFractionDigits:1})+' '+['o','Ko','Mo','Go','To'][i]},pages={home:'Vue d’ensemble',stats:'Analyse',folder:'Mes fichiers',star:'Favoris',clock:'Récents',swap:'Transferts',tools:'Outils',trash:'Corbeille',settings:'Réglages'},types={file:['Documents','#e8f1ff','#3477df'],image:['Images','#fff0e3','#e07828'],video:['Vidéos','#f1eaff','#8647d6'],music:['Audio','#dcf8f1','#008972']};
 function type(h){if(h.kind==='directory')return 'folder';let x=h.name.split('.').pop().toLowerCase();return /^(jpg|jpeg|gif|webp|svg|png|bmp|heic|avif)$/.test(x)?'image':/^(mp4|mov|avi|mkv|webm|m4v)$/.test(x)?'video':/^(wav|flac|mp3|aac|ogg|m4a|opus)$/.test(x)?'music':/^(pdf|docx?|pptx?|xlsx?|txt|csv|odt|md|rtf)$/.test(x)?'file':'other'}
@@ -453,7 +454,7 @@ function phonePick(){
 }
 function phoneView(){
  $('title').textContent=portable?'Mes fichiers':'Ma sélection';$('q').placeholder='Recherche · ext:pdf -copie';$('q').disabled=false;
- $('view').innerHTML=(!pocket.length?'<section class="banner"><div><div class="over">NOMADE 6.0.0</div><h2>Tes fichiers en déplacement</h2><p>Prépare un envoi ou garde des copies dans Hors ligne.</p><button class="primary" id="phonePick">＋ Choisir des fichiers</button></div><svg class="art60" aria-hidden="true" viewBox="0 0 400 300"><circle cx="210" cy="150" r="141" fill="#ffffff0c"/><circle cx="210" cy="150" r="119" stroke="#ffffff40" stroke-dasharray="3 7"/><g transform="rotate(-10 200 150)"><path fill="#f3a448" d="M75 91Q75 72 94 72H156L184 99H309Q326 99 326 119V230H75Z"/><rect x="119" y="61" width="172" height="153" rx="14" fill="#b9c9ff" transform="rotate(16 205 138)"/><rect x="104" y="80" width="174" height="134" rx="11" fill="white" transform="rotate(6 190 135)"/><path d="M133 103L216 112M131 118L248 132" stroke="#b9c5eb" stroke-width="7" stroke-linecap="round"/><path d="M67 131Q65 118 81 118H164L186 136H330Q344 136 341 152L327 223Q324 238 307 238H103Q88 238 85 223Z" fill="#ffcf75"/><path d="M89 151H320" stroke="#ffe0a2" stroke-width="3"/><circle cx="204" cy="190" r="26" fill="#fff4dd"/><path d="M204 204V177M193 188L204 177L215 188" stroke="#cf743a" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/></g><circle cx="306" cy="210" r="35" fill="#91ebd8"/><path d="M290 211L301 222L322 199" fill="none" stroke="#14554d" stroke-width="7" stroke-linecap="round"/><path fill="#ffe1a3" d="M70 39L75 55L91 60L75 65L70 81L65 65L49 60L65 55Z"/><circle cx="337" cy="74" r="8" fill="#ccd6ff"/></svg></section>':'<button class="primary" id="phonePick">＋ Ajouter des fichiers</button>')+'<p class="phoneHint">La sélection reste disponible jusqu’au rechargement. Retirer un fichier conserve l’original.'+(portable?' Pour gérer des dossiers, ouvrez ce site dans Chrome ou Edge sur PC.':'')+'</p><div id="phoneBulk" class="row"></div><div id="phoneList"></div>';
+ $('view').innerHTML=(!pocket.length?'<section class="banner"><div><div class="over">NOMADE 7.0.0</div><h2>Tes fichiers en déplacement</h2><p>Prépare un envoi ou garde des copies dans Hors ligne.</p><button class="primary" id="phonePick">＋ Choisir des fichiers</button></div><svg class="art60" aria-hidden="true" viewBox="0 0 400 300"><circle cx="210" cy="150" r="141" fill="#ffffff0c"/><circle cx="210" cy="150" r="119" stroke="#ffffff40" stroke-dasharray="3 7"/><g transform="rotate(-10 200 150)"><path fill="#f3a448" d="M75 91Q75 72 94 72H156L184 99H309Q326 99 326 119V230H75Z"/><rect x="119" y="61" width="172" height="153" rx="14" fill="#b9c9ff" transform="rotate(16 205 138)"/><rect x="104" y="80" width="174" height="134" rx="11" fill="white" transform="rotate(6 190 135)"/><path d="M133 103L216 112M131 118L248 132" stroke="#b9c5eb" stroke-width="7" stroke-linecap="round"/><path d="M67 131Q65 118 81 118H164L186 136H330Q344 136 341 152L327 223Q324 238 307 238H103Q88 238 85 223Z" fill="#ffcf75"/><path d="M89 151H320" stroke="#ffe0a2" stroke-width="3"/><circle cx="204" cy="190" r="26" fill="#fff4dd"/><path d="M204 204V177M193 188L204 177L215 188" stroke="#cf743a" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/></g><circle cx="306" cy="210" r="35" fill="#91ebd8"/><path d="M290 211L301 222L322 199" fill="none" stroke="#14554d" stroke-width="7" stroke-linecap="round"/><path fill="#ffe1a3" d="M70 39L75 55L91 60L75 65L70 81L65 65L49 60L65 55Z"/><circle cx="337" cy="74" r="8" fill="#ccd6ff"/></svg></section>':'<button class="primary" id="phonePick">＋ Ajouter des fichiers</button>')+'<p class="phoneHint">La sélection reste disponible jusqu’au rechargement. Retirer un fichier conserve l’original.'+(portable?' Pour gérer des dossiers, ouvrez ce site dans Chrome ou Edge sur PC.':'')+'</p><div id="phoneBulk" class="row"></div><div id="phoneList"></div>';
  $('phonePick').onclick=phonePick;if(typeof window.showDirectoryPicker==='function')$('actions').append(btn('folder','Mode dossiers',()=>{go(root?'folder':'home')}));phoneRows()
 }
 function matchName(name,query){
@@ -1272,7 +1273,108 @@ async function library(){
  $6('search').oninput=e=>{query=e.target.value;reset()};checks.clear();
  try{await refresh();const q=await navigator.storage?.estimate?.();if($6('quota')&&q?.quota)$6('quota').textContent='Quota estimé du site · '+fmt(q.usage)+' utilisés sur '+fmt(q.quota)}catch{warn('Stockage local ou estimation indisponible sur ce navigateur.')}
 }
-$('offline60').onclick=library;
+;(()=>{
+const cloud=$('cloud70'),bucket='nomade-private',storage='/storage/v1/object/',table='/rest/v1/nomade_deliveries';
+let config,account,session=0,timer,sending=false,filter='',tab='mine';
+config={url:'https://qeaqyinacatgwfrfqeav.supabase.co',key:'sb_publishable_vc1K0Qh9ANZZp4oNVsyIsA_SpLb9TbX'};
+function valid(c){return c&&/^https:\/\/[a-z0-9]{20}\.supabase\.co$/.test(c.url)&&/^sb_publishable_[a-zA-Z0-9_-]{12,}$/.test(c.key)}
+function report(s){if($('msg70'))$('msg70').textContent=s;else toast(s)}
+function action(host,t,fn,cls=''){let b=document.createElement('button');b.textContent=t;b.className=cls;b.onclick=async()=>{b.disabled=true;try{await fn(b)}catch(e){report(e.message)}finally{b.disabled=false}};host.append(b);return b}
+function div(h,t=''){let d=document.createElement('div');d.textContent=t;h.append(d);return d}
+function reset(){follow=false;account=null;session++;clearInterval(timer);filter='';tab='mine';cloud.textContent='Cloud'}
+async function api(path,method='GET',data,blob=false){
+ if(!valid(config))throw Error('Configuration incorrecte.');
+ const id=session,headers={apikey:config.key};if(account)headers.Authorization='Bearer '+account.token;
+ if(data)headers['Content-Type']=data instanceof Blob?'application/octet-stream':'application/json';
+ let res=await fetch(config.url+path,{method,headers,cache:'no-store',redirect:'error',referrerPolicy:'no-referrer',body:data instanceof Blob?data:data?JSON.stringify(data):undefined});
+ if(id!==session)throw Error('Session modifiée.');
+ if(!res.ok){if(res.status===401&&account){reset();openCloud();throw Error('Session expirée. Reconnecte-toi.')}let err=await res.json().catch(()=>({}));throw Error(err.msg||err.message||err.error_description||'Erreur du service '+res.status)}
+ if(blob)return res.blob();let raw=await res.text();return raw?JSON.parse(raw):null
+}
+function layout(html){modal('Cloud Nomade','<div class="nova70" id="box70">'+html+'<p id="msg70" role="status"></p></div>')}
+function login(){
+ layout('<h3>Mon compte</h3><p>'+esc(config.url)+'</p><label>Adresse e-mail<input id="email70" type="email" autocomplete="username"></label><label>Mot de passe dédié à ce projet<input id="pw70" type="password" autocomplete="current-password"></label><small>Nomade • 1 Go partagé entre les comptes. Fichiers de 50 Mo maximum. Confirme ton adresse avant la connexion. La session se termine à l’actualisation.</small><div class="libLine" id="auth70"></div>');
+ for(let create of [false,true])action($('auth70'),create?'Créer un compte':'Connexion',async()=>{
+ let email=$('email70').value.trim(),password=$('pw70').value;if(!email||!$('email70').checkValidity()||!password)throw Error('Renseigne ton adresse et ton mot de passe.');
+ if(create&&(password.length<12||!confirm('Créer un compte sur '+config.url+' avec cette adresse ?')))return report('Utilise un mot de passe unique de 12 caractères minimum.');
+ $('pw70').value='';let res=await api('/auth/v1/'+(create?'signup?redirect_to=https%3A%2F%2Fmarouaneyoda.github.io%2Fnomade%2F':'token?grant_type=password'),'POST',{email,password});
+ if(!res.access_token)return report('Consulte ta messagerie pour confirmer ton compte, puis connecte-toi.');
+ account={token:res.access_token,uid:res.user.id,email:res.user.email};session++;cloud.textContent='Cloud • connecté';openCloud()
+ },create?'':'primary');
+ 
+}
+
+let follow=false,pulling=false;
+async function sync70(files,user){
+ if(!follow||pulling||user!==account)return;
+ pulling=true;
+ try{
+ const known=await all(),active=new Set(known.map(x=>x.remote).filter(Boolean));let bytes=0,count=0;
+ for(let x of files){
+ if(!follow||account!==user)break;
+ if(active.has(x.path))continue;
+ if(bytes+(x.size||0)>100*1024*1024||count>=25)break;
+ let data=await api(storage+'authenticated/'+bucket+'/'+encode(x.path),'GET',null,true);
+ if(!follow||account!==user)break;
+ let name=title(x.path),id='sync:'+x.path;
+ await tx(true,(m,d)=>{let r=m.get(id);r.onsuccess=()=>{if(r.result)return;d.add(data,id);m.add({id,name,remote:x.path,collection:'Cloud Nomade',pin:false,bin:false,note:'',archived:false,due:'',versions:[{key:id,when:Date.now(),size:data.size,modified:Date.now(),mime:data.type,source:name}]})}});
+ bytes+=data.size;count++
+ }
+ if(count)report(count+' copie(s) ajoutée(s) dans Hors ligne → Cloud Nomade.')
+ }catch(e){follow=false;report('Synchronisation suspendue. '+e.message)}finally{pulling=false}
+}
+
+
+function openCloud(){
+ clearInterval(timer);if(!valid(config))return toast('Projet indisponible');if(!account)return login();
+ layout('<div class="local60"><strong id="user70"></strong><small>Actualisation toutes les 30 s pendant la consultation</small></div><div class="libLine" id="bar70"></div><input id="find70" type="search" aria-label="Filtrer les fichiers cloud" placeholder="Chercher dans cette liste"><div id="rows70"></div>');
+ $('user70').textContent=account.email;$('find70').value=filter;$('find70').oninput=e=>{filter=e.target.value;apply()};
+ let a=$('bar70');action(a,'＋ Déposer',upload,'primary');
+ for(let [k,t] of [['mine','Mes fichiers'],['in','Reçus'],['out','Envois programmés']])action(a,t,()=>{tab=k;filter='';openCloud()},tab===k?'primary':'');
+ if(tab==='mine')action(a,follow?'Arrêter la synchro':'Sync hors ligne',async()=>{if(follow){follow=false;openCloud();return}if(!confirm('Télécharger les fichiers de ce compte dans Hors ligne sur cet appareil, y compris les nouveaux fichiers pendant la consultation de Mes fichiers du Cloud ? Les copies resteront dans ce profil après déconnexion, sans chiffrement supplémentaire. 100 Mo maximum par passage. Les suppressions ne sont pas répercutées.'))return;follow=true;openCloud()});action(a,'Actualiser',refresh);action(a,'Déconnexion',async()=>{try{await api('/auth/v1/logout?scope=local','POST')}finally{reset();openCloud()}});
+ let host=$('rows70');refresh().catch(e=>report(e.message));timer=setInterval(()=>{if(!host.isConnected||!$('modal').open)return clearInterval(timer);if(!document.hidden&&!sending&&!host.contains(document.activeElement))refresh().catch(e=>report(e.message))},30000)
+}
+function apply(){for(let row of $('rows70').children)row.hidden=!row.textContent.toLowerCase().includes(filter.toLowerCase())}
+function encode(p){return p.split('/').map(encodeURIComponent).join('/')}
+function filename(p){let n=p.split('/').pop();try{return decodeURIComponent(n.replace(/_/g,'%'))}catch{return n}}
+async function upload(){
+ let i=document.createElement('input');i.type='file';i.multiple=true;let owner=account;
+ i.onchange=async()=>{if(sending||!i.files.length||owner!==account)return;if([...i.files].some(f=>f.size>50*1024*1024))return report('Limite de 50 Mo par fichier.');
+ if(!confirm('Déposer '+i.files.length+' fichier(s) sur '+config.url+' ? Les fichiers sont envoyés tels quels. Utilise le Coffre avant le dépôt si nécessaire.'))return;
+ sending=true;let done=0;try{for(let f of i.files){if(account!==owner)break;report('Dépôt '+(done+1)+' / '+i.files.length);let name=encodeURIComponent(f.name).replace(/_/g,'%5F').replace(/[!'()*~]/g,c=>'%'+c.charCodeAt(0).toString(16)).replace(/%/g,'_');if(name.length>600)throw Error('Nom trop long.');await api(storage+bucket+'/'+encode(owner.uid+'/'+crypto.randomUUID()+'-'+name),'POST',f);done++}if(owner===account){tab='mine';openCloud();report(done+' fichier(s) déposé(s).')}}catch(e){report(done+' dépôt(s) terminé(s). '+e.message)}finally{sending=false}};i.click()
+}
+function title(path){return filename(path).replace(/^[a-f0-9-]{36}-/,'')}
+async function refresh(){
+ let host=$('rows70'),user=account,mode=tab;if(!host||!user)return;
+ let files=[];
+ if(mode==='mine'){
+ for(let offset=0;offset<10000;offset+=100){let a=await api(storage+'list/'+bucket,'POST',{prefix:user.uid+'/',limit:100,offset,sortBy:{column:'created_at',order:'desc'}});files.push(...a.filter(x=>x.id).map(x=>({path:user.uid+'/'+x.name,size:x.metadata?.size})));if(a.length<100)break}
+ }else files=await api(table+'?select=*&sender='+(mode==='out'?'eq.':'neq.')+user.uid+'&order=available.desc');
+ if(!host.isConnected||account!==user)return;host.replaceChildren();
+ if(!files.length)div(host,'Aucun fichier dans cette vue.');
+ for(let x of files){let r=div(host);r.className='cloudrow70';let name=title(x.path);div(r,name);let a=div(r);a.className='libLine';
+ if(x.size!=null)div(a,fmt(x.size));if(x.available)div(a,(mode==='out'?x.recipient+' • ':'')+new Date(x.available).toLocaleString('fr')+' → '+new Date(x.expires).toLocaleString('fr'));
+ if(mode!=='out')action(a,'Télécharger',async()=>{let data=await api(storage+'authenticated/'+bucket+'/'+encode(x.path),'GET',null,true);download(data,name)});
+ if(mode==='mine'){
+ action(a,'Lien temporaire',()=>link(x.path));action(a,'Programmer',()=>schedule(x.path));
+ action(a,'Supprimer',async()=>{if(confirm('Supprimer définitivement la copie distante de '+name+' ?')){await api(storage+bucket,'DELETE',{prefixes:[x.path]});await refresh()}},'danger')
+ }else if(mode==='out')action(a,'Retirer l’accès',async()=>{if(confirm('Retirer cet accès ? Les copies téléchargées et liens déjà signés peuvent rester utilisables.')){await api(table+'?id=eq.'+encodeURIComponent(x.id),'DELETE');await refresh()}})
+ }apply();if(mode==='mine'&&follow)await sync70(files,user)
+}
+function back(){action($('box70'),'Retour au cloud',openCloud)}
+function link(path){
+ layout('<h3>'+esc(title(path))+'</h3><p>Toute personne possédant le lien pourra télécharger le fichier jusqu’à son expiration. Ne le publie pas pour des données privées.</p><select id="life70" aria-label="Durée du lien"><option value="600">10 minutes</option><option value="3600">1 heure</option><option value="86400">24 heures</option></select><div id="share70"></div>');
+ let host=$('share70');action(host,'Créer le lien',async()=>{let res=await api(storage+'sign/'+bucket+'/'+encode(path),'POST',{expiresIn:Number($('life70').value)});if(!host.isConnected)return;let u=new URL(config.url+'/storage/v1'+res.signedURL);if(u.origin!==config.url||!res.signedURL)throw Error('Lien indisponible.');let n=document.createElement('input');n.readOnly=true;n.value=u.href;host.replaceChildren(n);action(host,'Copier',b=>clip50(u.href,b));if(navigator.share)action(host,'Partager',()=>navigator.share({url:u.href}))},'primary');back()
+}
+function schedule(path){
+ layout('<h3>'+esc(title(path))+'</h3><p>Le fichier est déjà déposé. À la date choisie, il apparaîtra dans Reçus sur le même projet, même si ton navigateur est fermé. Aucun e-mail envoyé. Le destinataire peut conserver une copie.</p><label>Compte destinataire<input type="email" id="to70"></label><label>Début, heure locale<input type="datetime-local" id="when70"></label><label>Durée en heures<input type="number" id="hours70" min="1" max="720" value="24"></label>');
+ action($('box70'),'Programmer l’accès',async()=>{let recipient=$('to70').value.trim().toLowerCase(),start=new Date($('when70').value),hours=Number($('hours70').value);if(!recipient||!$('to70').checkValidity()||recipient===account.email.toLowerCase()||!(start>Date.now())||!(hours>=1&&hours<=720))throw Error('Vérifie le destinataire, la date future et la durée.');if(!confirm('Donner accès à '+title(path)+' à '+recipient+' le '+start.toLocaleString('fr')+' pour '+hours+' h ?'))return;await api(table,'POST',{recipient,path,available:start.toISOString(),expires:new Date(+start+hours*3600000).toISOString()});tab='out';openCloud()},'primary');back()
+}
+cloud.onclick=openCloud
+})();
+
+
+$('offline60').onclick=library;$('offline60').addEventListener('sealed70',async e=>{try{await library();await storeFiles([e.detail])}catch(e){warn(e.message)}});
 $('look60').onclick=()=>{
  modal('Apparence','<div id="lookPanel"><h3>Couleur d’accent</h3><div class="libLine" id="libtone"></div><h3>Confort de lecture</h3><div class="libLine" id="liboptions"></div></div>');
  for(let [k,t] of [['blue','Indigo'],['berry','Framboise'],['ocean','Océan']])button($6('tone'),t,()=>{document.body.dataset.tone=k;localStorage.tone60=k});
@@ -1283,3 +1385,42 @@ try{document.body.dataset.tone=localStorage.tone60||'blue';for(let k of ['large6
 
 
 ;for(let [id,k] of [['studio52','image'],['offline60','download'],['spaces51','folder'],['netTest51','stats'],['planner51','clock'],['look60','settings']])$(id).insertAdjacentHTML('afterbegin',icon(k));
+
+;(()=>{
+const enc=new TextEncoder(),limit=64*1024*1024;
+async function key70(pass,salt){
+ const base=await crypto.subtle.importKey('raw',enc.encode(pass),'PBKDF2',false,['deriveKey']);
+ return crypto.subtle.deriveKey({name:'PBKDF2',salt,iterations:600000,hash:'SHA-256'},base,{name:'AES-GCM',length:256},false,['encrypt','decrypt'])
+}
+async function seal70(f,pass){
+ if(f.size>limit)throw Error('Limite de 64 Mo par fichier.');
+ const iv=crypto.getRandomValues(new Uint8Array(12)),salt=crypto.getRandomValues(new Uint8Array(16)),head=enc.encode('NMD1'),name=enc.encode(f.name);
+ if(name.length>1024)throw Error('Nom trop long.');
+ let raw=await new Blob([new Uint8Array([name.length>>8,name.length&255]),name,f]).arrayBuffer();
+ let cipher=await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:head},await key70(pass,salt),raw);
+ return new File([head,salt,iv,cipher],'Coffre-'+crypto.randomUUID().slice(0,8)+'.nomade',{type:'application/octet-stream'})
+}
+async function unseal70(f,pass){
+ if(f.size>limit+1100||f.size<50)throw Error('Format ou taille incorrecte.');
+ let raw=new Uint8Array(await f.arrayBuffer()),dec=new TextDecoder(),head=raw.slice(0,4);
+ if(dec.decode(head)!=='NMD1')throw Error('Choisis un fichier .nomade créé avec le coffre.');
+ let bytes=new Uint8Array(await crypto.subtle.decrypt({name:'AES-GCM',iv:raw.slice(20,32),additionalData:head},await key70(pass,raw.slice(4,20)),raw.slice(32)));
+ let n=bytes[0]*256+bytes[1];if(n>1024||n+2>bytes.length)throw Error('Nom incorrect.');
+ return new File([bytes.slice(n+2)],dec.decode(bytes.slice(2,n+2)).replace(/[/\\:*?"<>|\x00-\x1f]/g,'_')||'Document',{type:'application/octet-stream'})
+}
+function vault(){
+ modal('Coffre • chiffrement local','<div class="nova70"><p>Crée une copie protégée ou récupère un fichier .nomade. Le fichier d’origine reste intact. Limite de 64 Mo par fichier.</p><div class="libLine"><button id="lock70" class="primary">Chiffrer</button><button id="unlock70">Déchiffrer</button></div><label>Fichier<input type="file" id="file70"></label><label>Phrase secrète<input id="pass70" type="password" autocomplete="off"></label><label id="againLabel70">Confirmer la phrase<input id="again70" type="password" autocomplete="off"></label><small>Utilise une phrase unique et longue. Sans elle, aucune récupération possible. Nomade ne conserve pas la phrase. Les anciennes copies restent inchangées.</small><button class="primary" id="run70">Créer la copie chiffrée</button><div role="status" id="state70"></div><div class="libLine" id="result70"></div></div>');
+ let decrypt=false,run=$('run70'),state=$('state70'),out=$('result70'),pass=$('pass70'),again=$('again70'),input=$('file70');
+ const clear=()=>{out.replaceChildren();state.textContent='';pass.value=again.value=''};
+ let set=v=>{if(run.disabled)return;decrypt=v;clear();$('againLabel70').hidden=v;$('lock70').className=v?'':'primary';$('unlock70').className=v?'primary':'';run.textContent=v?'Ouvrir la copie':'Créer la copie chiffrée'};
+ $('lock70').onclick=()=>set(false);$('unlock70').onclick=()=>set(true);input.onchange=clear;
+ run.onclick=async()=>{let f=input.files[0],p=pass.value;out.replaceChildren();if(!f||!p)return state.textContent='Choisis un fichier et saisis la phrase.';if(!decrypt&&(p.length<14||p!==again.value))return state.textContent='Entre deux fois la même phrase de 14 caractères minimum.';
+ run.disabled=input.disabled=true;state.textContent='Traitement sur cet appareil…';pass.value=again.value='';
+ try{let result=await (decrypt?unseal70:seal70)(f,p);if(!out.isConnected)return;state.textContent=result.name+' · '+fmt(result.size);out.append(btn('download','Télécharger',()=>download(result,result.name),'primary'));if(!decrypt){out.append(btn('folder','Garder hors ligne',()=>$('offline60').dispatchEvent(new CustomEvent('sealed70',{detail:result}))),btn('share','Partager la copie',()=>shareGroup([{h:{kind:'file',name:result.name,getFile:async()=>result},mobile:true,parts:[result.name]}])))}
+ }catch(e){state.textContent=e.name==='OperationError'?'Phrase incorrecte ou fichier endommagé.':e.message}finally{run.disabled=input.disabled=false}}
+}
+$('vault70').onclick=vault;
+})();
+
+
+
