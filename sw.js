@@ -1,6 +1,6 @@
-const base=self.registration.scope,prefix='nomade-'+base+'-',cache=prefix+'37-v1';
+const base=self.registration.scope,prefix='nomade-'+base+'-',cache=prefix+'38-v1';
 const list=['index.html','app.js','style.css','app.webmanifest','ridge.svg','icon-192.png','icon-512.png'].map(x=>new URL(x,base).href);
-self.addEventListener('install',e=>e.waitUntil(caches.open(cache).then(c=>c.addAll(list)).then(()=>self.skipWaiting())));
+self.addEventListener('install',e=>e.waitUntil(caches.open(cache).then(async c=>{const responses=await Promise.all(list.map(async (url,i)=>{const r=await fetch(url+'?release=38',{cache:'reload'});if(!r.ok||i<3&&!(await r.clone().text()).includes('nomade-release-38'))throw Error('Version incomplète');return r}));await Promise.all(list.map((url,i)=>c.put(url,responses[i]))) }).then(()=>self.skipWaiting())));
 self.addEventListener('activate',e=>e.waitUntil((async()=>{for(const k of await caches.keys())if(k.startsWith(prefix)&&k!==cache)await caches.delete(k);await self.clients.claim()})()));
 self.addEventListener('fetch',e=>{
  const u=new URL(e.request.url);u.search='';u.hash='';
