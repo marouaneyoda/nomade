@@ -1,4 +1,4 @@
-const base=self.registration.scope,prefix='nomade-'+base+'-',cache=prefix+'34-v1';
+const base=self.registration.scope,prefix='nomade-'+base+'-',cache=prefix+'36-v1';
 const list=['index.html','app.js','style.css','app.webmanifest','ridge.svg','icon-192.png','icon-512.png'].map(x=>new URL(x,base).href);
 self.addEventListener('install',e=>e.waitUntil(caches.open(cache).then(c=>c.addAll(list)).then(()=>self.skipWaiting())));
 self.addEventListener('activate',e=>e.waitUntil((async()=>{for(const k of await caches.keys())if(k.startsWith(prefix)&&k!==cache)await caches.delete(k);await self.clients.claim()})()));

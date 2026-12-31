@@ -1,4 +1,3 @@
-
 const $=id=>document.getElementById(id),paths={home:'M3 10L12 3 21 10V21H15V14H9V21H3Z',folder:'M2 6Q2 4 4 4H9L12 7H20Q22 7 22 9V18Q22 20 20 20H4Q2 20 2 18Z',star:'M12 2L15 9 22 10 17 15 18 22 12 18 6 22 7 15 2 10 9 9Z',swap:'M3 7H21L16 2M21 17H3L8 22',clock:'M22 12A10 10 0 1 1 2 12 10 10 0 1 1 22 12M12 6V12L16 15',settings:'M3 7H9M13 7H21M3 17H15M19 17H21M9 4V10H13V4ZM15 14V20H19V14Z',plus:'M12 4V20M4 12H20',search:'M18 10A8 8 0 1 1 2 10 8 8 0 1 1 18 10M16 16L22 22',help:'M22 12A10 10 0 1 1 2 12 10 10 0 1 1 22 12M9 9A3 3 0 1 1 13 12L12 14M12 18h.1',upload:'M12 16V3L6 9M12 3L18 9M3 15V21H21V15',download:'M12 3V16L6 10M12 16L18 10M3 16V21H21V16',file:'M5 2H14L20 8V22H5ZM14 2V8H20M9 13H16M9 17H15',image:'M3 3H21V21H3ZM3 17L9 11 14 16 17 13 21 17M15 8h1',video:'M3 5H16V19H3ZM16 10L22 6V18L16 14Z',music:'M9 18V5L21 3V16M9 18A3 3 0 1 1 3 18 3 3 0 1 1 9 18M21 16A3 3 0 1 1 15 16 3 3 0 1 1 21 16',grid:'M3 3H10V10H3ZM14 3H21V10H14ZM3 14H10V21H3ZM14 14H21V21H14Z',list:'M3 5H21M3 12H21M3 19H21',refresh:'M20 10A8 8 0 1 0 19 17M20 4V10H14'};
 const icon=k=>'<svg aria-hidden="true" viewBox="0 0 24 24"><path d="'+paths[k]+'"/></svg>',esc=t=>String(t).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'),btn=(k,t,fn,cls='')=>{let b=document.createElement('button');b.innerHTML=icon(k)+esc(t);b.className=cls;b.onclick=fn;return b},fmt=n=>{let i=Math.min(4,Math.floor(Math.log(Math.max(1,n))/Math.log(1024)));return (n/1024**i).toLocaleString('fr',{maximumFractionDigits:1})+' '+['o','Ko','Mo','Go','To'][i]},pages={home:'Vue d’ensemble',stats:'Analyse',folder:'Mes fichiers',star:'Favoris',clock:'Récents',swap:'Transferts',tools:'Outils',trash:'Corbeille',settings:'Réglages'},types={file:['Documents','#e8f1ff','#3477df'],image:['Images','#fff0e3','#e07828'],video:['Vidéos','#f1eaff','#8647d6'],music:['Audio','#dcf8f1','#008972']};
 function type(h){if(h.kind==='directory')return 'folder';let x=h.name.split('.').pop().toLowerCase();return /^(jpg|jpeg|gif|webp|svg|png|bmp|heic|avif)$/.test(x)?'image':/^(mp4|mov|avi|mkv|webm|m4v)$/.test(x)?'video':/^(wav|flac|mp3|aac|ogg|m4a|opus)$/.test(x)?'music':/^(pdf|docx?|pptx?|xlsx?|txt|csv|odt|md|rtf)$/.test(x)?'file':'other'}
@@ -39,16 +38,87 @@ let speed=j.bytes/Math.max(.1,((j.end||performance.now())-j.start)/1000);
 el.innerHTML='<div class="line"><h3>'+esc(j.h.name)+'</h3><span class="'+(j.error?'err':'mut')+'">'+esc(j.paused&&j.active?'En pause':j.state)+'</span></div><small>'+(j.down?'Récupération':'Ajout')+' → '+esc(j.d.name)+' · '+j.count+' fichier(s) copié(s)</small><progress '+(j.active&&(!j.size||j.h.kind==='directory')?'':'max="'+(j.size||1)+'" value="'+(j.bytes||(!j.error&&!j.active&&j.start?1:0))+'"')+'></progress><div class="line"><small>'+fmt(j.bytes)+(j.h.kind==='file'?' / '+fmt(j.size):'')+(j.bytes?' · '+fmt(speed)+'/s en moyenne':'')+(j.active&&!j.paused&&j.h.kind==='file'&&speed>0&&j.bytes<j.size?' · ≈ '+Math.ceil((j.size-j.bytes)/speed)+' s restantes':'')+'</small></div>';
 if(j.active&&j.start)el.lastChild.append(btn('clock',j.paused?'Reprendre':'Pause',()=>{j.paused=!j.paused;renderTransfers()},'flat'));if(j.active)el.lastChild.append(btn('swap','Arrêter',()=>stop(j),'flat'));else if(j.error)el.lastChild.append('Les fichiers partiels peuvent rester dans la destination.');}}
 function empty(k,t,p){return '<div class="empty"><div class="ico">'+icon(k)+'</div><h3>'+esc(t)+'</h3><p>'+esc(p)+'</p></div>'}
+Object.assign(paths,{mail:'M3 4H21V20H3ZM3 5L12 12 21 5'});
+const mailLimit=18*1024*1024;
+function mailB64(bytes){
+ let chunks=[];for(let i=0;i<bytes.length;i+=24576)chunks.push(btoa(String.fromCharCode(...bytes.subarray(i,i+24576))));
+ return chunks.join('')
+}
+const encodedText=t=>mailB64(new TextEncoder().encode(t));
+function mailSubject(t){
+ let part='',lines=[];for(let c of t){if(new TextEncoder().encode(part+c).length>39){lines.push(part);part=''}part+=c}
+ if(part)lines.push(part);return lines.map(x=>'=?UTF-8?B?'+encodedText(x)+'?=').join('\r\n ')
+}
+function validAddr(t){return t.length<=254&&/^[a-z0-9!#$%&'*+/=?^_`{|}~-]+(?:\.[a-z0-9!#$%&'*+/=?^_`{|}~-]+)*@(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,63}$/i.test(t)}
+function checkMail(m){
+ if(!validAddr(m.to))throw Error('Indiquez une seule adresse e-mail valide.');
+ if(!m.subject.trim()||/[\r\n]/.test(m.subject))throw Error('Ajoutez un objet valide.');
+ if(!m.files.length)throw Error('Ajoutez au moins un fichier.');
+ if(m.files.length>30||m.files.reduce((n,f)=>n+f.size,0)>mailLimit)throw Error('Limite de 30 fichiers et 18 Mo par message. Retirez des fichiers ou partagez un lien depuis votre cloud.');
+}
+async function buildMail(m,draft){
+ checkMail(m);const boundary='nomade_'+crypto.randomUUID(),fold=s=>s.match(/.{1,76}/g)?.join('\r\n')||'';
+ let parts=['To: '+m.to,'Subject: '+mailSubject(m.subject),'Date: '+new Date().toUTCString(),'MIME-Version: 1.0'];
+ if(draft)parts.push('X-Unsent: 1');
+ parts.push('Content-Type: multipart/mixed; boundary="'+boundary+'"','','--'+boundary,'Content-Type: text/plain; charset=UTF-8','Content-Transfer-Encoding: base64','',fold(encodedText(m.body)));
+ for(const f of m.files){
+ let name=f.name.replace(/[\x00-\x1f\x7f\\/]/g,'_'),safe=name.replace(/[^a-z0-9._ -]/gi,'_'),encoded=encodeURIComponent(name).replace(/['()*]/g,c=>'%'+c.charCodeAt(0).toString(16));
+ let mime=/^[a-z0-9.+-]+\/[a-z0-9.+-]+$/i.test(f.type)?f.type:'application/octet-stream';
+ parts.push('--'+boundary,'Content-Type: '+mime,'Content-Transfer-Encoding: base64',"Content-Disposition: attachment;\r\n filename*=UTF-8''"+encoded+';\r\n filename="'+safe+'"','',fold(mailB64(new Uint8Array(await f.arrayBuffer()))))
+ }
+ parts.push('--'+boundary+'--','');return parts.join('\r\n')
+}
+function gmailConnect(id){
+ return new Promise((resolve,reject)=>{
+ const start=()=>{try{window.google.accounts.oauth2.initTokenClient({client_id:id,scope:'https://www.googleapis.com/auth/gmail.send',include_granted_scopes:false,prompt:'select_account',callback:r=>r.access_token?resolve(r.access_token):reject(Error('Autorisation Gmail non accordée.')),error_callback:()=>reject(Error('Connexion Google annulée ou fenêtre bloquée.'))}).requestAccessToken()}catch(e){reject(Error('Connexion Gmail indisponible.'))}};
+ if(window.google?.accounts?.oauth2)return start();
+ const lib=document.createElement('script');lib.src='https://accounts.google.com/gsi/client';lib.onload=start;lib.onerror=()=>reject(Error('Impossible de charger la connexion Google.'));document.head.append(lib)
+ })
+}
+async function gmailSend(token,raw){
+ const content=encodedText(raw).replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'');
+ let res;try{res=await fetch('https://gmail.googleapis.com/gmail/v1/users/me/messages/send',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({raw:content}),redirect:'error',credentials:'omit'})}catch{throw Error('Envoi non confirmé. Vérifiez vos messages envoyés avant de réessayer.')}
+ if(!res.ok)throw Error('Envoi refusé par Gmail ('+res.status+'). Vérifiez les autorisations et les pièces jointes.');
+ const result=await res.json();if(!result.id)throw Error('Vérifiez votre dossier Envoyés avant de réessayer.');return result.id
+}
+function mailForm(initial=[]){
+ let files=initial.slice(),busy=false;
+ let d=document.createElement('dialog');d.className='mailDialog';
+ d.innerHTML='<form><div class="line"><h2>Envoyer par e-mail</h2><button class="flat exit" type="button" aria-label="Fermer">✕</button></div><label>Destinataire<input name="recipient" required type="email" placeholder="adresse@exemple.fr" maxlength="254"></label><label>Objet<input name="subject" required maxlength="160" placeholder="Objet du message"></label><label>Message<textarea name="message" rows="3" maxlength="12000" placeholder="Votre message…"></textarea></label><div class="line"><strong>Pièces jointes</strong><button class="pick" type="button">+ Ajouter</button><input type="file" multiple hidden></div><div class="attachments"></div><small class="weight"></small><div class="mailStatus" role="status"></div><div class="row"><button type="button" class="draft primary">Créer le brouillon .eml</button><button type="button" class="system">Partager les fichiers</button></div><small>Ouvrez le fichier .eml dans une messagerie compatible pour finaliser l’envoi. Le partage système transmet les fichiers seuls.</small><details><summary>Envoyer directement avec Gmail</summary><p class="config"></p><label>Identifiant client OAuth Web<input name="client" autocomplete="off" placeholder="…apps.googleusercontent.com"></label><button class="send primary" type="button">Autoriser Gmail et envoyer</button></details></form>';
+ const el=q=>d.querySelector(q),form=el('form'),status=el('.mailStatus'),picker=el('[type=file]'),dest=el('[name=recipient]'),subject=el('[name=subject]'),client=el('[name=client]');
+ form.onsubmit=e=>e.preventDefault();subject.value=files.length===1?files[0].name.slice(0,160):'Envoi de fichiers';
+ let online=location.protocol==='https:';
+ el('.config').textContent=online?'Configuration requise : API Gmail activée et identifiant OAuth Web dont l’origine autorisée est '+location.origin+'. Utilisez seulement votre identifiant client public. Ne saisissez aucun mot de passe ni secret.':'L’envoi direct nécessite le site HTTPS avec un identifiant OAuth Google configuré. Le brouillon fonctionne ici hors ligne.';
+ if(!online){el('.send').hidden=true;client.parentNode.hidden=true}
+ function show(){let a=el('.attachments');a.replaceChildren();let total=0;files.forEach((f,i)=>{total+=f.size;let r=document.createElement('div');r.className='line';let n=document.createElement('span');n.className='clip';n.textContent=f.name+' · '+fmt(f.size);let rem=btn('trash','Retirer',()=>{files.splice(i,1);show()},'flat danger');rem.type='button';r.append(n,rem);a.append(r)});el('.weight').textContent=files.length+' / 30 fichiers · '+fmt(total)+' / 18 Mo';el('.system').hidden=!files.length||!navigator.share||!navigator.canShare?.({files});status.textContent=''}
+ el('.pick').onclick=()=>picker.click();picker.onchange=()=>{files.push(...picker.files);picker.value='';show()};
+ el('.system').onclick=async()=>{try{await navigator.share({files})}catch(e){if(e.name!=='AbortError')status.textContent='Partage système indisponible.'}};
+ function lock(on){busy=on;for(let c of form.elements)c.disabled=on}
+ async function act(send){
+ if(busy||!form.reportValidity())return;
+ const m={to:dest.value.trim(),subject:subject.value.trim(),body:el('textarea').value,files:files.slice()};
+ try{checkMail(m);let id=client.value.trim();if(send&&(!online||!/^\d+-[a-z0-9-]+\.apps\.googleusercontent\.com$/i.test(id)))throw Error('Configurez votre identifiant OAuth Web pour activer Gmail.');
+ if(send&&!confirm('Envoyer maintenant à '+m.to+' ?\nObjet : '+m.subject+'\nPièces jointes :\n'+m.files.map(f=>f.name).join('\n')+'\n\nAprès autorisation, le message sera envoyé avec le compte Google choisi.'))return;
+ lock(true);status.textContent=send?'Autorisation Gmail…':'Préparation du brouillon…';
+ let token=send?await gmailConnect(id):null;let raw=await buildMail(m,!send);
+ if(send){status.textContent='Envoi en cours…';await gmailSend(token,raw);status.textContent='Envoi confirmé par Gmail à '+m.to+'.';el('.send').hidden=true}
+ else{let a=document.createElement('a'),url=URL.createObjectURL(new Blob([raw],{type:'message/rfc822'}));a.href=url;a.download='Nomade-brouillon.eml';a.click();setTimeout(()=>URL.revokeObjectURL(url),60000);status.textContent='Brouillon préparé avec les pièces jointes. Aucun e-mail envoyé.'}
+ }catch(e){status.textContent=e.message||String(e)}finally{lock(false)}}
+ el('.draft').onclick=()=>act(false);el('.send').onclick=()=>act(true);el('.exit').onclick=()=>d.close();d.oncancel=e=>{if(busy)e.preventDefault()};d.onclose=()=>d.remove();document.body.append(d);show();d.showModal();dest.focus()
+}
+async function emailSelection(a){try{let files=await Promise.all(a.map(x=>x.h.getFile()));mailForm(files)}catch(e){fail(e)}}
+
+$('compose').innerHTML=icon('mail')+'E-mail';$('compose').onclick=()=>mailForm();
 function draw(){
 $('nav').replaceChildren();for(let [k,t] of Object.entries(pages)){if(k==='settings')continue;let b=btn(k,t,()=>go(k),page===k?'active':'');if(k==='swap')b.innerHTML+='<span id="badge"></span>';$('nav').append(b)}
 $('settings').className=page==='settings'?'active':'';$('title').textContent=pages[page];$('account').innerHTML='<small>Dossier lié</small><br><strong>'+esc(root?root.name:'Aucun dossier')+'</strong><br>';$('account').append(btn('folder',root?'Changer':'Choisir',pick,'flat'));
 let v=$('view'),a=$('actions');v.replaceChildren();a.replaceChildren();$('q').disabled=['settings','swap','tools','stats','trash'].includes(page);$('q').placeholder=page==='star'?'Chercher dans les favoris…':page==='clock'?'Chercher dans les récents…':'Rechercher dans ce dossier…';
 renderTransfers();
 if(page==='trash'){binPage(v,a);return}if(page==='stats'){analysisPage(v,a);return}if(page==='tools'){tools(v);return}if(page==='swap'){a.append(btn('download','Rapport',exportJobs));a.append(btn('refresh','Masquer les terminés',()=>{jobs=ongoing();draw()}));v.innerHTML='<p>Débit moyen de la copie locale. Vérifiez l’envoi Internet dans votre service cloud.</p><div id="jobs"></div>';if(!jobs.length)$('jobs').innerHTML='<div class="panel">'+empty('swap','Aucun transfert','Les copies de cette session apparaîtront ici.')+'</div>';renderTransfers();return}
-if(page==='settings'){v.innerHTML='<div class="panel pad"><h2>Dossier synchronisé</h2><p>'+esc(root?root.name:'Aucun dossier lié')+'</p><div id="manage" class="row"></div></div><div class="panel pad"><h2>Copies simultanées</h2><p>Plusieurs fichiers indépendants peuvent être copiés en parallèle. Un dossier compte comme une seule tâche. Testez selon votre disque et votre connexion.</p><select aria-label="Copies simultanées" id="lanes"><option value="1">1 · Économie</option><option value="2">2 · Équilibré</option><option value="4">4 · Intensif</option></select></div><div class="panel pad"><h2>Vie privée</h2><p>Les favoris, les récents et le lien au dossier sont conservés pendant cette session. Le thème, la vue et le nombre de copies sont mémorisés localement. Les fichiers restent dans les emplacements choisis.</p><button id="guide">Guide de connexion</button></div>';$('manage').append(btn('folder','Lier un dossier',pick,'primary'));if(root)$('manage').append(btn('refresh','Délier',()=>{if(ongoing().length)return toast('Transferts en cours.');clearStats();token++;root=null;stack=[];stars=[];recent=[];items=[];jobs=[];go('home')}));$('lanes').value=parallel;$('lanes').onchange=e=>{parallel=+e.target.value;save();pump()};$('guide').onclick=help;return}
-if(!root&&['home','folder'].includes(page)){v.append($('hero').content.cloneNode(true));$('connect').onclick=pick}else if(root){a.append(btn('refresh','Actualiser',()=>{clearStats();load()}),btn('upload','Ajouter',add,'primary'));if(page==='folder'||page==='home'){let c=document.createElement('div');c.id='crumbs';c.className='row';stack.forEach((h,i)=>{if(i)c.append(' / ');c.append(btn('folder',h.name,()=>visit(stack.slice(0,i+1)),'flat crumb'))});v.append(c)}}
+if(page==='settings'){v.innerHTML='<div class="panel pad"><h2>Dossier synchronisé</h2><p>'+esc(root?root.name:'Aucun dossier lié')+'</p><div id="manage" class="row"></div></div><div class="panel pad"><h2>Copies simultanées</h2><p>Plusieurs fichiers indépendants peuvent être copiés en parallèle. Un dossier compte comme une seule tâche. Testez selon votre disque et votre connexion.</p><select aria-label="Copies simultanées" id="lanes"><option value="1">1 · Économie</option><option value="2">2 · Équilibré</option><option value="4">4 · Intensif</option></select></div><div class="panel pad"><h2>Vie privée</h2><p>Les favoris, les récents et le lien au dossier sont conservés pendant cette session. Le thème, la vue et le nombre de copies sont mémorisés localement. Les fichiers et dossiers restent dans les emplacements choisis.</p><button id="guide">Guide de connexion</button></div>';$('manage').append(btn('folder','Lier un dossier',pick,'primary'));if(root)$('manage').append(btn('refresh','Délier',()=>{if(ongoing().length)return toast('Transferts en cours.');clearStats();token++;root=null;stack=[];stars=[];recent=[];items=[];jobs=[];go('home')}));$('lanes').value=parallel;$('lanes').onchange=e=>{parallel=+e.target.value;save();pump()};$('guide').onclick=help;return}
+if(!root&&['home','folder'].includes(page)){v.append($('hero').content.cloneNode(true));$('connect').onclick=pick}else if(root){a.append(btn('refresh','Actualiser',()=>{clearStats();load()}),btn('upload','Ajouter',add,'primary'));if(page==='folder')a.append(btn('folder','Nouveau dossier',mkdir));if(page==='folder'||page==='home'){let c=document.createElement('div');c.id='crumbs';c.className='row';stack.forEach((h,i)=>{if(i)c.append(' / ');c.append(btn('folder',h.name,()=>visit(stack.slice(0,i+1)),'flat crumb'))});v.append(c)}}
 if(page==='home'){if(root)overview(v);let cats=document.createElement('div');cats.className='tile';for(let [k,[t,b,f]] of Object.entries(types)){let c=btn(k,t,()=>{if(!root)return pick();chosen.clear();filter=filter===k?'':k;limit=100;draw()},filter===k?'active':'');c.innerHTML='<span class="ico" style="--bg:'+b+';--ink:'+f+'">'+icon(k)+'</span>'+t+'<small>'+(root?items.filter(x=>x.kind===k).length:'')+'</small>';cats.append(c)}v.append(cats);if(!root){intro(v);return}}
-if(root&&['folder','home'].includes(page)){let expl=document.createElement('p');expl.textContent='Ouvrez un dossier pour voir ses fichiers. Supprimer déplace les fichiers dans la corbeille. Les dossiers restent intacts.';v.append(expl)}let box=document.createElement('div');box.innerHTML='<div class="line"><h2 id="subtitle"></h2><div class="row"><select id="sort" aria-label="Tri"><option value="az">Nom croissant</option><option value="za">Nom décroissant</option><option value="type">Type</option><option value="size">Plus lourds</option><option value="date">Plus récents</option></select><button class="flat" id="layout" title="Changer de vue">'+icon(grid?'list':'grid')+'</button></div></div><div id="bulk" class="row"></div><div class="panel" id="files"></div><div id="more"></div>';v.append(box);
+if(root&&['folder','home'].includes(page)){let expl=document.createElement('p');expl.textContent='Ouvrez un dossier pour voir ses fichiers. Supprimer déplace les fichiers dans la corbeille. Utilisez Taille pour inspecter un dossier et Supprimer le dossier pour le placer dans la corbeille.';v.append(expl)}let box=document.createElement('div');box.innerHTML='<div class="line"><h2 id="subtitle"></h2><div class="row"><select id="sort" aria-label="Tri"><option value="az">Nom croissant</option><option value="za">Nom décroissant</option><option value="type">Type</option><option value="size">Plus lourds</option><option value="date">Plus récents</option></select><button class="flat" id="layout" title="Changer de vue">'+icon(grid?'list':'grid')+'</button></div></div><div id="bulk" class="row"></div><div class="panel" id="files"></div><div id="more"></div>';v.append(box);
 $('sort').hidden=page==='clock';$('sort').style.display=page==='clock'?'none':'';$('sort').value=sort;$('sort').onchange=e=>{sort=e.target.value;render()};$('layout').onclick=()=>{grid=!grid;save();draw()};render();
 if(root&&['folder','home'].includes(page)){let drop=document.createElement('div');drop.className='drop';drop.innerHTML=icon('upload')+' Déposez ici vos fichiers ou dossiers';drop.ondragover=e=>{e.preventDefault();drop.classList.add('drag')};drop.ondragleave=()=>drop.classList.remove('drag');drop.ondrop=async e=>{e.preventDefault();drop.classList.remove('drag');try{let d=current(),arr=(await Promise.all([...e.dataTransfer.items].map(i=>i.getAsFileSystemHandle()))).filter(Boolean);if(arr.length&&confirm('Copier dans '+d.name+' ? Le service cloud peut envoyer ces données sur Internet.'))enqueue(arr,d,false)}catch(e){toast('Utilisez le bouton Ajouter pour ces fichiers.')}};v.append(drop)}}
 function render(){
@@ -59,7 +129,7 @@ if(!arr.length){let [t,p]=!root?['Prêt à accueillir vos fichiers','Liez un dos
 for(let x of arr.slice(0,limit)){let h=x.h,r=document.createElement('article'),fav=stars.some(a=>a.id===x.id),dir=x.kind==='folder',palette=types[x.kind]||[dir?'Dossier':'Fichier',dir?'#fff2d6':'#eef1fa',dir?'#cd8611':'#536283'];
 r.innerHTML='<span class="ico" style="--bg:'+palette[1]+';--ink:'+palette[2]+'">'+icon(x.kind==='other'?'file':x.kind)+'</span>';
 let name=btn('file','',()=>{if(dir){remember(x);visit(x.route)}else info(x)},'name flat');name.title=h.name;name.innerHTML=esc(h.name)+'<span>'+esc(['star','clock'].includes(page)?x.route.slice(0,-1).map(h=>h.name).join(' / '):palette[0])+'</span>';
-let star=btn('star','',()=>{stars=fav?stars.filter(z=>z.id!==x.id):[x,...stars];render()},fav?'flat gold':'flat');star.title=fav?'Retirer des favoris':'Ajouter aux favoris';let dl=btn('download','',()=>get(x),'flat');dl.title='Récupérer une copie';let ch=document.createElement('input');ch.type='checkbox';ch.checked=chosen.has(x.id);ch.setAttribute('aria-label','Sélectionner '+h.name);ch.onchange=()=>{if(ch.checked)chosen.set(x.id,x);else chosen.delete(x.id);bulk()};r.prepend(ch);if(x.bytes!=null){let note=document.createElement('small');note.textContent=fmt(x.bytes)+' · '+new Date(x.time).toLocaleDateString('fr');name.append(note)}r.append(name,star,dl);if(!dir)r.append(action('share','Partager',()=>shareGroup([x])),action('trash','Supprimer',()=>confirmFiles([x],'trash')));files.append(r)}
+let star=btn('star','',()=>{stars=fav?stars.filter(z=>z.id!==x.id):[x,...stars];render()},fav?'flat gold':'flat');star.title=fav?'Retirer des favoris':'Ajouter aux favoris';let dl=btn('download','',()=>get(x),'flat');dl.title='Récupérer une copie';let ch=document.createElement('input');ch.type='checkbox';ch.checked=chosen.has(x.id);ch.setAttribute('aria-label','Sélectionner '+h.name);ch.onchange=()=>{if(ch.checked)chosen.set(x.id,x);else chosen.delete(x.id);bulk()};r.prepend(ch);if(x.bytes!=null){let note=document.createElement('small');note.textContent=fmt(x.bytes)+' · '+new Date(x.time).toLocaleDateString('fr');name.append(note)}r.append(name,star,dl);if(dir)r.append(action('stats','Taille',()=>measureFolder(x)));if(!dir)r.append(action('mail','Envoyer par e-mail',()=>emailSelection([x]),true),action('share','Partager',()=>shareGroup([x])));r.append(action('trash',dir?'Supprimer le dossier':'Supprimer',()=>confirmFiles([x],'trash')));files.append(r)}
 if(arr.length>limit)$('more').append(btn('plus','Afficher la suite',()=>{limit+=100;render()}))}
 $('help').innerHTML=icon('help');$('help').onclick=help;$('settings').innerHTML=icon('settings')+'Réglages';$('settings').onclick=()=>go('settings');$('new').innerHTML=icon('plus')+'Ajouter';$('new').onclick=add;$('q').oninput=()=>{limit=100;render()};document.querySelector('.search i').innerHTML=icon('search');
 Object.assign(paths,{stats:'M3 20V12H7V20ZM10 20V4H14V20ZM17 20V8H21V20Z',tools:'M3 12H21M12 3V21M3 3H21V21H3Z',moon:'M20 15A9 9 0 0 1 9 3A9 9 0 1 0 20 15Z'});
@@ -72,13 +142,30 @@ function action(k,title,fn,compact=false){let b=btn(k,compact?'':title,fn,k==='t
 function namesOf(a){return '<ul class="names">'+a.map(x=>'<li>'+esc(x.parts?x.parts.join('/'):x.route.slice(1).map(z=>z.name).join('/'))+'</li>').join('')+'</ul>'}
 async function shareGroup(a){
  if(!a.length||a.some(x=>x.h.kind!=='file'))return toast('Choisissez uniquement des fichiers.');
- modal('Partager une copie',namesOf(a)+'<p>Choisissez ensuite une application et un destinataire. Aucun accès à votre dossier ne sera accordé.</p><div id="sendBox" class="row">Préparation…</div>');
- let box=$('sendBox');
- try{let files=await Promise.all(a.map(x=>x.h.getFile()));if(!box.isConnected)return;box.replaceChildren();
- let data={files};if(navigator.share&&(!navigator.canShare||navigator.canShare(data))){
- let b=btn('share','Choisir une application',async()=>{try{b.disabled=true;await navigator.share(data);if(box.isConnected)$('modal').close()}catch(e){if(e.name!=='AbortError')fallback()}finally{b.disabled=false}},'primary');box.append(b)
- }else fallback();
- function fallback(){box.replaceChildren();let msg=document.createElement('p');msg.textContent='Partage système indisponible pour cette sélection. Téléchargez une copie puis joignez-la à votre message.';box.append(msg);for(let f of files)box.append(btn('download',f.name,()=>{let link=document.createElement('a');let url=URL.createObjectURL(f);link.href=url;link.download=f.name;link.click();setTimeout(()=>URL.revokeObjectURL(url),60000)}))}
+ modal('Partager une copie',namesOf(a)+'<div id="sendBox">Préparation des fichiers…</div>');
+ const box=$('sendBox');
+ try{
+  const files=await Promise.all(a.map(x=>x.h.getFile()));if(!box.isConnected)return;
+  const data={files},native=!!navigator.share&&(!navigator.canShare||navigator.canShare(data));
+  box.innerHTML='<small>'+files.length+' fichier(s) · '+fmt(files.reduce((s,f)=>s+f.size,0))+'</small><div class="row" id="sendNative"></div><p id="sendNote"></p><h3>Ouvrir une plateforme</h3><p>Les liens ouvrent le service sans transmettre vos fichiers. Joignez-les dans le nouvel onglet avant de valider.</p><div id="destinations"></div><details><summary>Enregistrer une copie à joindre</summary><div id="copies"></div></details>';
+  const note=$('sendNote');$('sendNative').append(btn('mail','Envoyer par e-mail',()=>{$('modal').close();mailForm(files)},'primary'));
+  note.textContent=native?'Le menu système propose les applications qui acceptent cette sélection.':'Partage système indisponible pour cette sélection. Utilisez les liens ci-dessous.';
+  if(native){let b=btn('share','Partager via une application',async()=>{try{b.disabled=true;await navigator.share(data);if(box.isConnected)$('modal').close()}catch(e){if(e.name!=='AbortError')note.textContent='Partage refusé. Essayez un fichier à la fois ou joignez-le manuellement.'}finally{b.disabled=false}},'primary');$('sendNative').append(b)}
+  const videos=files.every(f=>f.type.startsWith('video/')||/\.(mp4|mov|avi|mkv|webm|m4v)$/i.test(f.name));
+  const media=files.every(f=>/^(image|video)\//.test(f.type)||/\.(jpg|jpeg|png|mp4|mov|webp)$/i.test(f.name));
+  const choices=[
+   ['Gmail','https://mail.google.com/mail/?view=cm&fs=1','Joindre avec le trombone'],
+   ['YouTube','https://www.youtube.com/upload',videos?'Importer la vidéo':'Sélectionnez une vidéo',videos],
+   ['Instagram','https://www.instagram.com/',media?'Créer une publication':'Photos ou vidéos uniquement',media],
+   ['WhatsApp','https://web.whatsapp.com/','Choisir une conversation'],
+   ['Outlook','https://outlook.live.com/mail/0/deeplink/compose','Joindre au message'],
+   ['Google Drive','https://drive.google.com/drive/my-drive','Importer puis partager']];
+  for(const [name,url,tip,enabled=true] of choices){
+   let link=document.createElement(enabled?'a':'div');link.className='platform';
+   if(enabled){link.href=url;link.target='_blank';link.rel='noopener noreferrer';link.referrerPolicy='no-referrer'}else link.setAttribute('aria-disabled','true');
+   link.innerHTML='<strong>'+esc(name)+'</strong><small>'+esc(tip)+'</small>';$('destinations').append(link)
+  }
+  for(const f of files)$('copies').append(btn('download',f.name,()=>{let link=document.createElement('a'),url=URL.createObjectURL(f);link.href=url;link.download=f.name;link.click();setTimeout(()=>URL.revokeObjectURL(url),60000)}))
  }catch(e){box.textContent='Fichier inaccessible. Actualisez le dossier puis réessayez.'}
 }
 async function noConflict(dir,n){try{await dir.getFileHandle(n);throw Error('Un fichier du même nom existe déjà. Aucun remplacement.')}catch(e){if(e.name!=='NotFoundError')throw e}}
@@ -96,35 +183,96 @@ async function moveChecked(handle,from,to){
  if(!await handle.isSameEntry(now)||fresh.lastModified!==f.lastModified||fresh.size!==f.size||saved.size!==written.size||saved.lastModified!==written.lastModified)throw Error('Fichier modifié pendant la copie. Original conservé.');
  await from.removeEntry(n)
 }
-async function binOne(x,base){
- let parts=x.route.slice(1,-1).map(z=>z.name);if(x.h.kind!=='file'||x.route[0]!==base||isBin(parts[0]||''))throw Error('Sélection invalide.');
- let d=await base.getDirectoryHandle(binName,{create:true});
- d=await d.getDirectoryHandle(Date.now()+'-'+crypto.randomUUID(),{create:true});
- for(let part of parts)d=await d.getDirectoryHandle(part,{create:true});
- await moveChecked(x.h,x.route.at(-2),d)
+async function inventory(dir){
+ const dirs=[{src:dir,parent:null}],files=[];let bytes=0;
+ for(let node of dirs){
+  for await(let h of node.src.values()){
+   if(h.kind==='directory')dirs.push({src:h,parent:node});
+   else{const f=await h.getFile();files.push({h,node,size:f.size,stamp:f.lastModified});bytes+=f.size}
+  }
+ }
+ return {dirs,files,bytes}
 }
-async function restoreOne(x,base){
+async function sameSnapshot(parent,h,size,stamp){
+ let live=await parent.getFileHandle(h.name),f=await live.getFile();
+ if(!await live.isSameEntry(h)||f.size!==size||f.lastModified!==stamp)throw Error('Un fichier a changé. Vérifiez le dossier avant de réessayer.');
+ return f
+}
+async function transferTree(handle,from,to,progress=()=>{}){
+ if(!await handle.isSameEntry(await from.getDirectoryHandle(handle.name)))throw Error('Dossier déplacé ou modifié.');
+ if(to&&await handle.resolve(to)!==null)throw Error('Destination imbriquée.');
+ const {dirs,files}=await inventory(handle);
+ if(to){
+  await noConflict(to,handle.name);
+  for(const node of dirs){
+   const parent=node.parent?node.parent.dest:to;
+   await noConflict(parent,node.src.name);
+   node.dest=await parent.getDirectoryHandle(node.src.name,{create:true})
+  }
+  let i=0;
+  for(const x of files){
+   progress('Copie et vérification '+(++i)+' / '+files.length+' · '+x.h.name);
+   let f=await sameSnapshot(x.node.src,x.h,x.size,x.stamp);
+   await noConflict(x.node.dest,x.h.name);
+   x.copy=await x.node.dest.getFileHandle(x.h.name,{create:true});
+   const stream=await x.copy.createWritable({mode:'exclusive'});await f.stream().pipeTo(stream);
+   let saved=await x.copy.getFile();x.savedAt=saved.lastModified;
+   if(!await equalFiles(f,saved))throw Error('Vérification impossible. Les originaux sont conservés.')
+  }
+ }
+ for(const x of files)await sameSnapshot(x.node.src,x.h,x.size,x.stamp);
+ for(const x of files){
+  if(to)await sameSnapshot(x.node.dest,x.copy,x.size,x.savedAt);
+  await sameSnapshot(x.node.src,x.h,x.size,x.stamp);
+  await x.node.src.removeEntry(x.h.name)
+ }
+ for(const node of dirs.reverse()){
+  let parent=node.parent?node.parent.src:from;
+  if(!await node.src.isSameEntry(await parent.getDirectoryHandle(node.src.name)))throw Error('Le dossier a changé.');
+  await parent.removeEntry(node.src.name)
+ }
+}
+async function treeRow(bin,sub,depth){
+ let chain=[bin,sub],parts=[];
+ for(let i=0;i<depth;i++){
+  const children=[];for await(const h of chain.at(-1).values())children.push(h);
+  if(children.length!==1||children[0].kind!=='directory')return null;
+  let dir=children[0];parts.push(dir.name);
+  if(i===depth-1)return {h:dir,chain,parts,date:Number(sub.name.slice(0,13))};
+  chain.push(dir)
+ }
+}
+function containsItem(x,y){return x.route.length<=y.route.length&&x.route.every((h,i)=>h.name===y.route[i].name)}
+
+async function binOne(x,base,progress){
+ let parts=x.route.slice(1,-1).map(z=>z.name);if(x.route[0]!==base||isBin(parts[0]||x.h.name))throw Error('Sélection invalide.');
+ let d=await base.getDirectoryHandle(binName,{create:true});
+ d=await d.getDirectoryHandle(Date.now()+'-'+crypto.randomUUID()+(x.h.kind==='directory'?'-d'+(parts.length+1):''),{create:true});
+ for(let part of parts)d=await d.getDirectoryHandle(part,{create:true});
+ if(x.h.kind==='directory')return transferTree(x.h,x.route.at(-2),d,progress);await moveChecked(x.h,x.route.at(-2),d)
+}
+async function restoreOne(x,base,progress){
  let d=base;for(let n of x.parts.slice(0,-1)){if(n==='.'||n==='..'||isBin(n))throw Error('Chemin non valide.');d=await d.getDirectoryHandle(n,{create:true})}
- await moveChecked(x.h,x.chain.at(-1),d);await cleanupBin(x)
+ if(x.h.kind==='directory')await transferTree(x.h,x.chain.at(-1),d,progress);else await moveChecked(x.h,x.chain.at(-1),d);await cleanupBin(x)
 }
 async function cleanupBin(x){for(let i=x.chain.length-1;i>0;i--){try{await x.chain[i-1].removeEntry(x.chain[i].name)}catch{break}}}
-async function purgeOne(x){
+async function purgeOne(x){if(x.h.kind==='directory'){await transferTree(x.h,x.chain.at(-1),null);await cleanupBin(x);return}
  let parent=x.chain.at(-1),h=await parent.getFileHandle(x.h.name),f=await h.getFile();
  if(!await h.isSameEntry(x.h)||f.size!==x.bytes||f.lastModified!==x.stamp)throw Error('Ce fichier a changé. Actualisez la corbeille.');
  await parent.removeEntry(x.h.name);await cleanupBin(x)
 }
 function confirmFiles(a,op){
  if(changing||ongoing().length)return toast('Attendez la fin des opérations en cours.');
- if(!a.length||a.some(x=>x.h.kind!=='file'))return toast('Sélectionnez uniquement des fichiers.');
- let base=root,del=op==='trash',restore=op==='restore',title=del?'Déplacer dans la corbeille ?':restore?'Restaurer ce fichier ?':'Supprimer définitivement ?';
- modal(title,namesOf(a)+'<p>'+(del?'Nomade copiera puis vérifiera chaque fichier dans « Corbeille Nomade » avant de supprimer l’original. Cette action se synchronise sur vos autres appareils si le dossier est partagé.':restore?'Le fichier retrouvera son emplacement initial. Un fichier existant ne sera jamais remplacé.':'Cette action est irréversible. Elle peut aussi supprimer la copie sur vos appareils synchronisés.')+'</p><div class="row" id="decision"></div>');
+ if(!a.length)return;if(op==='trash')a=a.filter(x=>!a.some(y=>y!==x&&y.route.length<x.route.length&&containsItem(y,x)));const folders=a.filter(x=>x.h.kind==='directory').length;
+ let base=root,del=op==='trash',restore=op==='restore',title=del?'Déplacer dans la corbeille ?':restore?'Restaurer cet élément ?':'Supprimer définitivement ?';
+ modal(title,namesOf(a)+(folders?'<p class="treeWarning">Cette action inclut le contenu complet de chaque dossier sélectionné, y compris les sous-dossiers.</p>':'')+'<p>'+(del?'Nomade copiera puis vérifiera chaque fichier dans « Corbeille Nomade » avant de supprimer l’original. Cette action se synchronise sur vos autres appareils si le dossier est partagé.':restore?'Restauration à son emplacement initial. Un fichier existant ne sera jamais remplacé.':'Cette action est irréversible. Elle peut aussi supprimer la copie sur vos appareils synchronisés.')+'</p><div class="row" id="decision"></div>');
  let cancel=btn('refresh','Annuler',()=>$('modal').close()),ok=btn(restore?'refresh':'trash',del?'Mettre à la corbeille':restore?'Restaurer':'Supprimer définitivement',async()=>{
  if(changing||root!==base||ongoing().length)return toast('Une autre opération est en cours.');
  changing=true;let done=0,reason='';$('close').disabled=true;let box=$('decision');box.replaceChildren();
  try{if(base.requestPermission&&await base.requestPermission({mode:'readwrite'})!=='granted')throw Error('Écriture refusée. Liez de nouveau le dossier et autorisez les modifications.');for(let x of a){box.textContent='Traitement '+(done+1)+' / '+a.length+' · '+x.h.name;
- if(del){await binOne(x,base);stars=stars.filter(y=>y.id!==x.id);recent=recent.filter(y=>y.id!==x.id)}else if(restore)await restoreOne(x,base);else await purgeOne(x);done++}}
+ let progress=t=>box.textContent=t;if(del){await binOne(x,base,progress);stars=stars.filter(y=>!containsItem(x,y));recent=recent.filter(y=>!containsItem(x,y));if(x.h.kind==='directory'&&containsItem(x,{route:stack}))stack=[base]}else if(restore)await restoreOne(x,base,progress);else await purgeOne(x);done++}}
  catch(e){reason=e.name==='NotAllowedError'?'Accès en écriture refusé. Liez de nouveau le dossier et autorisez les modifications.':e.message||String(e)}
- finally{changing=false;$('close').disabled=false;clearStats();chosen.clear();$('modal').close();await load();if(reason)modal('Opération interrompue','<p>'+done+' sur '+a.length+' terminés. '+esc(reason)+'</p><p>Vérifiez les deux dossiers avant de réessayer. Une copie partielle peut subsister.</p>');else toast(del?done+' fichier(s) dans la corbeille.':restore?'Fichier restauré.':'Fichier supprimé définitivement.')}
+ finally{changing=false;$('close').disabled=false;clearStats();chosen.clear();$('modal').close();await load();if(reason)modal('Opération interrompue','<p>'+done+' sur '+a.length+' terminés. '+esc(reason)+'</p><p>Vérifiez les deux dossiers avant de réessayer. Une copie partielle peut subsister.</p>');else toast(del?done+' élément(s) dans la corbeille.':restore?'Élément restauré.':'Élément supprimé définitivement.')}
  },restore?'primary':'dangerSolid');$('decision').append(cancel,ok);cancel.focus()
 }
 async function binPage(v,a){
@@ -132,24 +280,37 @@ async function binPage(v,a){
  let host=$('binlist');if(!base){host.innerHTML=empty('trash','Aucun dossier lié','Liez le dossier utilisé lors de la suppression.');host.append(btn('folder','Lier un dossier',pick,'primary'));return}
  host.textContent='Lecture de la corbeille…';
  try{let bin=await base.getDirectoryHandle(binName),rows=[];
- for await(let sub of bin.values()){if(!host.isConnected)return;if(sub.kind!=='directory'||!/^\d{13}-[0-9a-f-]{36}$/.test(sub.name))continue;
+ for await(let sub of bin.values()){if(!host.isConnected)return;const match=sub.name.match(/^\d{13}-[0-9a-f-]{36}-d(\d+)$/);if(sub.kind==='directory'&&match){let item=await treeRow(bin,sub,Number(match[1]));if(item)rows.push(item);continue}if(sub.kind!=='directory'||!/^\d{13}-[0-9a-f-]{36}$/.test(sub.name))continue;
  let todo=[{chain:[bin,sub],parts:[]}];while(todo.length){let {chain,parts}=todo.pop();for await(let h of chain.at(-1).values()){if(!host.isConnected)return;if(h.kind==='directory')todo.push({chain:[...chain,h],parts:[...parts,h.name]});else{let f=await h.getFile();rows.push({h,chain,parts:[...parts,h.name],bytes:f.size,stamp:f.lastModified,date:Number(sub.name.slice(0,13))})}}}}
- host.replaceChildren();for(let x of rows.sort((a,b)=>b.date-a.date)){let r=document.createElement('article'),label=document.createElement('div');label.className='clip';label.innerHTML='<strong>'+esc(x.parts.join('/'))+'</strong><br><small>'+fmt(x.bytes)+' · '+new Date(x.date).toLocaleString('fr')+'</small>';r.append(label,action('refresh','Restaurer',()=>confirmFiles([x],'restore')),action('trash','Supprimer définitivement',()=>confirmFiles([x],'purge')));host.append(r)}
+ host.replaceChildren();for(let x of rows.sort((a,b)=>b.date-a.date)){let r=document.createElement('article'),label=document.createElement('div');label.className='clip';label.innerHTML='<strong>'+esc(x.parts.join('/'))+'</strong><br><small>'+(x.h.kind==='directory'?'Dossier':fmt(x.bytes))+' · '+new Date(x.date).toLocaleString('fr')+'</small>';r.append(label,action('refresh','Restaurer',()=>confirmFiles([x],'restore')),action('trash','Supprimer définitivement',()=>confirmFiles([x],'purge')));host.append(r)}
  if(!rows.length)host.innerHTML=empty('trash','Corbeille vide','Aucun fichier à restaurer.')
  }catch(e){host.innerHTML=e.name==='NotFoundError'?empty('trash','Corbeille vide','Aucun fichier à restaurer.'):empty('trash','Lecture impossible',e.message)}
 }
 $('modal').addEventListener('cancel',e=>{if(changing)e.preventDefault()});
 
+async function measureFolder(x){
+ modal('Taille du dossier','<p class="clip">'+esc(x.h.name)+'</p><p id="measure">Lecture des sous-dossiers…</p><div id="measureActions" class="row"></div>');
+ const out=$('measure'),actions=$('measureActions');let todo=[x.h],count=0,bytes=0,skip=0,folders=0,largest=null;
+ while(todo.length&&out.isConnected){let d=todo.pop();try{for await(let h of d.values()){
+ if(!out.isConnected)return;if(h.kind==='directory'){todo.push(h);folders++;continue}
+ try{let f=await h.getFile();bytes+=f.size;count++;if(!largest||f.size>largest.size)largest={name:h.name,size:f.size};if(count%30===0)out.textContent=count+' fichiers · '+fmt(bytes)}catch{skip++}
+ }}catch{skip++}}
+ if(!out.isConnected)return;
+ out.textContent=fmt(bytes)+' · '+count+' fichier(s) · '+folders+' sous-dossier(s)'+(skip?' · '+skip+' élément(s) illisible(s)':'');
+ if(largest){let p=document.createElement('p');p.className='clip';p.textContent='Plus grand fichier · '+largest.name+' ('+fmt(largest.size)+')';out.after(p)}
+ actions.append(btn('folder','Ouvrir',()=>{$('modal').close();visit(x.route)}),action('trash','Supprimer le dossier',()=>{$('modal').close();confirmFiles([x],'trash')}))
+}
+document.addEventListener('keydown',e=>{if(e.key==='Delete'&&!e.repeat&&!$('modal').open&&chosen.size&&!e.target.matches('input,textarea,select,[contenteditable]')&&['home','folder','star','clock'].includes(page)){e.preventDefault();confirmFiles([...chosen.values()],'trash')}});
 function bulk(){
 const b=$('bulk');if(!b)return;b.replaceChildren();if(!visible.length)return;
 let all=chosen.size===visible.length;
 b.append(btn('list',all?'Désélectionner':'Sélectionner la page',()=>{chosen.clear();if(!all)for(let x of visible)chosen.set(x.id,x);render()},'flat'));
-if(!chosen.size)return;
-let group=Array.from(chosen.values());if(group.some(x=>x.h.kind==='directory'))b.append('Décochez les dossiers pour supprimer ou partager des fichiers.');if(group.every(x=>x.h.kind==='file'))b.append(action('share','Partager',()=>shareGroup(group)),action('trash','Supprimer',()=>confirmFiles(group,'trash')));let label=document.createElement('small');
+if(visible.some(x=>x.h.kind==='file'))b.append(btn('file','Fichiers seuls',()=>{chosen.clear();for(let x of visible)if(x.h.kind==='file')chosen.set(x.id,x);render()},'flat'));if(!chosen.size)return;
+let group=Array.from(chosen.values());b.append(action('trash','Supprimer la sélection',()=>confirmFiles(group,'trash')));if(group.every(x=>x.h.kind==='file'))b.append(action('mail','E-mail',()=>emailSelection(group)),action('share','Partager',()=>shareGroup(group)));let label=document.createElement('small');
 label.textContent=group.length+' sélectionné(s) · '+fmt(group.reduce((sum,x)=>sum+(x.bytes||0),0))+' hors dossiers';
 b.append(label,btn('download','Copier vers…',async()=>{try{let d=await showDirectoryPicker({id:'group',mode:'readwrite'});if(confirm('Copier '+group.length+' élément(s) vers '+d.name+' ? Le dossier peut être synchronisé en ligne.')){chosen.clear();enqueue(group.map(x=>x.h),d,true);go('swap')}}catch(e){fail(e)}},'primary'),btn('star','Ajouter aux favoris',()=>{for(let x of group)if(!stars.some(f=>f.id===x.id))stars.push(x);chosen.clear();render()}));
 }
-function intro(v){let quick=document.createElement('section');quick.className='panel pad line';quick.innerHTML='<div class="clip"><h2>Supprimer ou partager un fichier</h2><p>Choisissez son dossier, autorisez les modifications puis utilisez les boutons sur la ligne du fichier.</p></div>';quick.append(btn('folder','Choisir le dossier',pick,'primary'));v.prepend(quick);v.insertAdjacentHTML('beforeend','<div class="line"><h2>Accès rapide</h2><small>Outils du quotidien</small></div><div class="cols" id="short"></div>');for(let [k,h,p,t] of [['stats','Analyser un dossier','Visualisez les volumes par type et repérez les fichiers lourds.','Analyse'],['tools','Estimer une durée','Calculez le temps de transfert selon la taille et le débit.','Outils'],['swap','Suivre les copies','Consultez la progression et mettez vos copies en pause.','Transferts']]){let c=document.createElement('section');c.className='panel';c.innerHTML='<span class="ticon">'+icon(k)+'</span><h3>'+h+'</h3><p>'+p+'</p>';c.append(btn('swap',t,()=>go(k),'flat'));$('short').append(c)}}
+function intro(v){let quick=document.createElement('section');quick.className='panel pad line';quick.innerHTML='<div class="clip"><h2>Supprimer ou partager</h2><p>Supprimez des fichiers ou des dossiers. Partagez des fichiers via le menu système ou ouvrez Gmail, YouTube et Instagram.</p></div>';quick.append(btn('folder','Choisir le dossier',pick,'primary'));v.prepend(quick);v.insertAdjacentHTML('beforeend','<div class="line"><h2>Accès rapide</h2><small>Outils du quotidien</small></div><div class="cols" id="short"></div>');for(let [k,h,p,t] of [['stats','Analyser un dossier','Visualisez les volumes par type et repérez les fichiers lourds.','Analyse'],['tools','Estimer une durée','Calculez le temps de transfert selon la taille et le débit.','Outils'],['swap','Suivre les copies','Consultez la progression et mettez vos copies en pause.','Transferts']]){let c=document.createElement('section');c.className='panel';c.innerHTML='<span class="ticon">'+icon(k)+'</span><h3>'+h+'</h3><p>'+p+'</p>';c.append(btn('swap',t,()=>go(k),'flat'));$('short').append(c)}}
 function overview(v){let block=document.createElement('section');block.className='panel pad line';block.innerHTML='<div><small>Dossier actif</small><h2 class="clip">'+esc(current().name)+'</h2><small>'+items.length+' éléments · '+items.filter(x=>x.kind==='folder').length+' dossiers</small></div>';block.append(btn('stats','Analyser le volume',()=>go('stats'),'primary'),btn('folder','Nouveau dossier',mkdir));v.append(block)}
 async function mkdir(){let n=prompt('Nom du nouveau dossier');if(!n)return;if(isBin(n))return toast("Ce nom est réservé à la corbeille.");try{if(/[\\/:*?"<>|]/.test(n)||n.trim()!==n||n.endsWith('.'))throw Error('Nom incorrect');let d=current();try{await d.getDirectoryHandle(n);throw Error('Ce nom existe déjà.')}catch(e){if(e.name!=='NotFoundError')throw e}await d.getDirectoryHandle(n,{create:true});load()}catch(e){fail(e)}}
 function clearStats(){scanToken++;report=null}
