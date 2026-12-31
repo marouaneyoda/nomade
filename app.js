@@ -1,4 +1,4 @@
-/* nomade-release-40 */
+/* nomade-release-41 */
 const $=id=>document.getElementById(id),paths={home:'M3 10L12 3 21 10V21H15V14H9V21H3Z',folder:'M2 6Q2 4 4 4H9L12 7H20Q22 7 22 9V18Q22 20 20 20H4Q2 20 2 18Z',star:'M12 2L15 9 22 10 17 15 18 22 12 18 6 22 7 15 2 10 9 9Z',swap:'M3 7H21L16 2M21 17H3L8 22',clock:'M22 12A10 10 0 1 1 2 12 10 10 0 1 1 22 12M12 6V12L16 15',settings:'M3 7H9M13 7H21M3 17H15M19 17H21M9 4V10H13V4ZM15 14V20H19V14Z',plus:'M12 4V20M4 12H20',search:'M18 10A8 8 0 1 1 2 10 8 8 0 1 1 18 10M16 16L22 22',help:'M22 12A10 10 0 1 1 2 12 10 10 0 1 1 22 12M9 9A3 3 0 1 1 13 12L12 14M12 18h.1',upload:'M12 16V3L6 9M12 3L18 9M3 15V21H21V15',download:'M12 3V16L6 10M12 16L18 10M3 16V21H21V16',file:'M5 2H14L20 8V22H5ZM14 2V8H20M9 13H16M9 17H15',image:'M3 3H21V21H3ZM3 17L9 11 14 16 17 13 21 17M15 8h1',video:'M3 5H16V19H3ZM16 10L22 6V18L16 14Z',music:'M9 18V5L21 3V16M9 18A3 3 0 1 1 3 18 3 3 0 1 1 9 18M21 16A3 3 0 1 1 15 16 3 3 0 1 1 21 16',grid:'M3 3H10V10H3ZM14 3H21V10H14ZM3 14H10V21H3ZM14 14H21V21H14Z',list:'M3 5H21M3 12H21M3 19H21',refresh:'M20 10A8 8 0 1 0 19 17M20 4V10H14'};
 const icon=k=>'<svg aria-hidden="true" viewBox="0 0 24 24"><path d="'+paths[k]+'"/></svg>',esc=t=>String(t).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'),btn=(k,t,fn,cls='')=>{let b=document.createElement('button');b.innerHTML=icon(k)+esc(t);b.className=cls;b.onclick=fn;return b},fmt=n=>{let i=Math.min(4,Math.floor(Math.log(Math.max(1,n))/Math.log(1024)));return (n/1024**i).toLocaleString('fr',{maximumFractionDigits:1})+' '+['o','Ko','Mo','Go','To'][i]},pages={home:'Vue d’ensemble',stats:'Analyse',folder:'Mes fichiers',star:'Favoris',clock:'Récents',swap:'Transferts',tools:'Outils',trash:'Corbeille',settings:'Réglages'},types={file:['Documents','#e8f1ff','#3477df'],image:['Images','#fff0e3','#e07828'],video:['Vidéos','#f1eaff','#8647d6'],music:['Audio','#dcf8f1','#008972']};
 function type(h){if(h.kind==='directory')return 'folder';let x=h.name.split('.').pop().toLowerCase();return /^(jpg|jpeg|gif|webp|svg|png|bmp|heic|avif)$/.test(x)?'image':/^(mp4|mov|avi|mkv|webm|m4v)$/.test(x)?'video':/^(wav|flac|mp3|aac|ogg|m4a|opus)$/.test(x)?'music':/^(pdf|docx?|pptx?|xlsx?|txt|csv|odt|md|rtf)$/.test(x)?'file':'other'}
@@ -69,9 +69,9 @@ async function buildMail(m,draft){
  }
  parts.push('--'+boundary+'--','');return parts.join('\r\n')
 }
-function gmailConnect(id){
+function gmailConnect(id,youtube=false){
  return new Promise((resolve,reject)=>{
- const start=()=>{try{window.google.accounts.oauth2.initTokenClient({client_id:id,scope:'https://www.googleapis.com/auth/gmail.send',include_granted_scopes:false,prompt:'select_account',callback:r=>r.access_token?resolve(r.access_token):reject(Error('Autorisation Gmail non accordée.')),error_callback:()=>reject(Error('Connexion Google annulée ou fenêtre bloquée.'))}).requestAccessToken()}catch(e){reject(Error('Connexion Gmail indisponible.'))}};
+ const start=()=>{try{window.google.accounts.oauth2.initTokenClient({client_id:id,scope:youtube?'https://www.googleapis.com/auth/youtube.upload':'https://www.googleapis.com/auth/gmail.send',include_granted_scopes:false,prompt:'select_account',callback:r=>r.access_token?resolve(r.access_token):reject(Error('Autorisation Google non accordée.')),error_callback:()=>reject(Error('Connexion Google annulée ou fenêtre bloquée.'))}).requestAccessToken()}catch(e){reject(Error('Connexion Google indisponible.'))}};
  if(window.google?.accounts?.oauth2)return start();
  const lib=document.createElement('script');lib.src='https://accounts.google.com/gsi/client';lib.onload=start;lib.onerror=()=>reject(Error('Impossible de charger la connexion Google.'));document.head.append(lib)
  })
@@ -82,7 +82,7 @@ async function gmailSend(token,raw){
  if(!res.ok)throw Error('Envoi refusé par Gmail ('+res.status+'). Vérifiez les autorisations et les pièces jointes.');
  const result=await res.json();if(!result.id)throw Error('Vérifiez votre dossier Envoyés avant de réessayer.');return result.id
 }
-function mailForm(initial=[]){
+function mailForm(initial=[],gmail=false){
  let files=initial.slice(),busy=false;
  let d=document.createElement('dialog');d.className='mailDialog';
  d.innerHTML='<form><div class="line"><h2>Envoyer par e-mail</h2><button class="flat exit" type="button" aria-label="Fermer">✕</button></div><label>Destinataire<input name="recipient" required type="email" placeholder="adresse@exemple.fr" maxlength="254"></label><label>Objet<input name="subject" required maxlength="160" placeholder="Objet du message"></label><label>Message<textarea name="message" rows="3" maxlength="12000" placeholder="Votre message…"></textarea></label><div class="line"><strong>Pièces jointes</strong><button class="pick" type="button">+ Ajouter</button><input type="file" multiple hidden></div><div class="attachments"></div><small class="weight"></small><div class="mailStatus" role="status"></div><div class="row"><button type="button" class="draft primary">Créer le brouillon .eml</button><button type="button" class="system">Partager les fichiers</button></div><small>Ouvrez le fichier .eml dans une messagerie compatible pour finaliser l’envoi. Le partage système transmet les fichiers seuls.</small><details><summary>Envoyer directement avec Gmail</summary><p class="config"></p><label>Identifiant client OAuth Web<input name="client" autocomplete="off" placeholder="…apps.googleusercontent.com"></label><button class="send primary" type="button">Autoriser Gmail et envoyer</button></details></form>';
@@ -105,7 +105,7 @@ function mailForm(initial=[]){
  if(send){status.textContent='Envoi en cours…';await gmailSend(token,raw);status.textContent='Envoi confirmé par Gmail à '+m.to+'.';el('.send').hidden=true}
  else{let a=document.createElement('a'),url=URL.createObjectURL(new Blob([raw],{type:'message/rfc822'}));a.href=url;a.download='Nomade-brouillon.eml';a.click();setTimeout(()=>URL.revokeObjectURL(url),60000);status.textContent='Brouillon préparé avec les pièces jointes. Aucun e-mail envoyé.'}
  }catch(e){status.textContent=e.message||String(e)}finally{lock(false)}}
- el('.draft').onclick=()=>act(false);el('.send').onclick=()=>act(true);el('.exit').onclick=()=>d.close();d.oncancel=e=>{if(busy)e.preventDefault()};d.onclose=()=>d.remove();document.body.append(d);show();d.showModal();dest.focus()
+ el('.draft').onclick=()=>act(false);el('.send').onclick=()=>act(true);el('.exit').onclick=()=>d.close();d.oncancel=e=>{if(busy)e.preventDefault()};d.onclose=()=>d.remove();document.body.append(d);show();if(gmail){el('details').open=true;el('h2').textContent='Gmail · '+files.length+' pièce(s) jointe(s)'}d.showModal();dest.focus()
 }
 async function emailSelection(a){try{let files=await Promise.all(a.map(x=>x.h.getFile()));mailForm(files)}catch(e){fail(e)}}
 
@@ -116,6 +116,56 @@ $('quickShare').onclick=()=>{
  pick.onchange=()=>{if(pick.files.length)shareGroup(Array.from(pick.files,f=>({h:{kind:'file',name:f.name,getFile:async()=>f}})))};
  pick.click()
 };
+let lastPack=[];
+function keepPack(files){lastPack=files.slice();$('resume41').hidden=false}
+function fromFiles(files){return files.map(f=>({h:{name:f.name,kind:'file',getFile:async()=>f}}))}
+$('resume41').onclick=()=>shareGroup(fromFiles(lastPack));
+function display41(k,on){document.body.classList.toggle(k,on);try{localStorage[k]=on?'1':'0'}catch{}}
+for(const k of ['dense41','contrast41'])try{display41(k,localStorage[k]==='1')}catch{}
+function command41(){
+ modal('Actions rapides','<input id="find41" type="search" placeholder="Chercher une action…" aria-label="Chercher une action"><div id="commands41"></div><small>Alt + J ouvre les actions dans Nomade. Colle des fichiers avec Ctrl + V hors des champs de texte pour préparer un partage.</small>');
+ const commands=[['Partager des fichiers',()=>$('quickShare').click()],['Écrire un e-mail',()=>mailForm()],['Changer de thème',()=>$('night').click()]];
+ if(lastPack.length)commands.push(['Reprendre le dernier partage',()=>$('resume41').click()],['Oublier la dernière sélection',()=>{lastPack=[];$('resume41').hidden=true;toast('Sélection oubliée. Originaux conservés.')}]);
+ for(const [k,t] of [['dense41','Affichage compact'],['contrast41','Contraste renforcé']]){const on=document.body.classList.contains(k);commands.push([(on?'Désactiver':'Activer')+' · '+t,()=>display41(k,!on)])}
+ if(!portable)for(const [k,t] of Object.entries(pages))commands.push([t,()=>go(k)]);
+ const input=$('find41'),host=$('commands41');
+ input.oninput=()=>{host.replaceChildren();for(const [name,fn] of commands)if(matchName(name,input.value))host.append(btn('list',name,()=>{$('modal').close();fn()},'flat'));if(!host.childElementCount)host.textContent='Aucune action trouvée.'};
+ input.oninput();input.focus()
+}
+$('commandsBtn').onclick=command41;
+document.addEventListener('keydown',e=>{if(e.altKey&&e.key.toLowerCase()==='j'&&!document.querySelector('dialog[open]')){e.preventDefault();command41()}});
+document.addEventListener('paste',e=>{
+ if(e.target.closest?.('input,textarea,[contenteditable],dialog')||document.querySelector('dialog[open]'))return;
+ const fs=Array.from(e.clipboardData?.files||[]);if(fs.length){e.preventDefault();shareGroup(fromFiles(fs))}
+});
+async function youtubeUpload(file,title,token,signal){
+ const mime=/^video\/[a-z0-9.+-]+$/i.test(file.type)?file.type:'application/octet-stream';
+ const auth='Bearer '+token;
+ const first=await fetch('https://www.googleapis.com/upload/youtube/v3/videos?uploadType=resumable&part=snippet,status',{method:'POST',signal,credentials:'omit',redirect:'error',headers:{Authorization:auth,'Content-Type':'application/json; charset=UTF-8','X-Upload-Content-Length':String(file.size),'X-Upload-Content-Type':mime},body:JSON.stringify({snippet:{title},status:{privacyStatus:'private'}})});
+ const url=first.headers.get('Location');
+ if(!first.ok||!url||!/^https:\/\/(?:[a-z0-9-]+\.)*googleapis\.com\//i.test(url))throw Error('Session YouTube indisponible ('+first.status+'). Vérifie la chaîne et les droits du projet Google.');
+ const res=await fetch(url,{method:'PUT',body:file,signal,credentials:'omit',redirect:'error',headers:{Authorization:auth,'Content-Type':mime}});
+ if(!res.ok)throw Error('Envoi non confirmé ('+res.status+'). Vérifie YouTube Studio avant de réessayer.');
+ const result=await res.json();if(!result.id)throw Error('Vérifie YouTube Studio avant de réessayer.');return result.id
+}
+function youtube41(files){
+ const file=files[0];
+ modal('YouTube · Vidéo privée','<div class="yt41"><strong>'+esc(file.name)+' · '+fmt(file.size)+'</strong><label>Titre<input id="ytTitle" maxlength="100"></label><label>Identifiant client OAuth Web Google<input id="ytClient" placeholder="…apps.googleusercontent.com" autocomplete="off"></label><small>Active YouTube Data API v3 et autorise cette origine dans ton projet Google — '+esc(location.origin)+'. Aucun secret client ici.</small><button class="primary" id="ytSend">Autoriser et envoyer en privé</button><div role="status" id="ytStatus"></div><a href="https://www.youtube.com/upload" target="_blank" rel="noopener noreferrer">Importer manuellement sur YouTube ↗</a></div>');
+ $('ytTitle').value=file.name.replace(/\.[^.]+$/,'').slice(0,100);
+ const b=$('ytSend'),status=$('ytStatus'),controller=new AbortController();
+ $('modal').addEventListener('close',()=>{if(!$('modal').open)controller.abort()},{once:true});
+ b.onclick=async()=>{
+ const title=$('ytTitle').value.trim(),id=$('ytClient').value.trim();
+ if(!title||/[<>]/.test(title)||!file.size){status.textContent='Choisis une vidéo non vide et un titre valide.';return}
+ if(location.protocol!=='https:'||!/^\d+-[a-z0-9-]+\.apps\.googleusercontent\.com$/i.test(id)){status.textContent='Utilise le site HTTPS et un identifiant OAuth Web valide.';return}
+ if(!confirm('Envoyer « '+file.name+' » en privé sur la chaîne Google choisie avec le titre « '+title+' » ?'))return;
+ b.disabled=true;status.textContent='Autorisation Google…';
+ try{const t=await gmailConnect(id,true);if(!status.isConnected||!$('modal').open||controller.signal.aborted)return;
+ status.textContent='Envoi en cours… Garde cette fenêtre ouverte.';await youtubeUpload(file,title,t,controller.signal);status.textContent='Vidéo reçue par YouTube. Retrouve-la dans YouTube Studio.';b.hidden=true}
+ catch(e){status.textContent=e.name==='TypeError'?'Connexion interrompue. Vérifie YouTube Studio avant de réessayer.':e.message}finally{b.disabled=false}
+ }
+}
+
 const modes40=['auto','phone','pc'];
 function layout40(mode){
  if(!modes40.includes(mode))mode='auto';
@@ -139,7 +189,7 @@ function phonePick(){
 }
 function phoneView(){
  $('title').textContent=portable?'Mes fichiers':'Ma sélection';$('q').placeholder='Recherche · ext:pdf -copie';$('q').disabled=false;
- $('view').innerHTML=(!pocket.length?'<section class="banner"><div><div class="over">NOMADE 4.0</div><h2>Partager depuis cet appareil</h2><p>Choisissez vos photos, vidéos ou documents pour les consulter et les envoyer.</p><button class="primary" id="phonePick">＋ Choisir des fichiers</button></div></section>':'<button class="primary" id="phonePick">＋ Ajouter des fichiers</button>')+'<p class="phoneHint">La sélection reste disponible jusqu’au rechargement. Retirer un fichier conserve l’original.'+(portable?' Pour gérer des dossiers, ouvrez ce site dans Chrome ou Edge sur PC.':'')+'</p><div id="phoneBulk" class="row"></div><div id="phoneList"></div>';
+ $('view').innerHTML=(!pocket.length?'<section class="banner"><div><div class="over">NOMADE 4.1</div><h2>Partager depuis cet appareil</h2><p>Choisissez vos photos, vidéos ou documents pour les consulter et les envoyer.</p><button class="primary" id="phonePick">＋ Choisir des fichiers</button></div></section>':'<button class="primary" id="phonePick">＋ Ajouter des fichiers</button>')+'<p class="phoneHint">La sélection reste disponible jusqu’au rechargement. Retirer un fichier conserve l’original.'+(portable?' Pour gérer des dossiers, ouvrez ce site dans Chrome ou Edge sur PC.':'')+'</p><div id="phoneBulk" class="row"></div><div id="phoneList"></div>';
  $('phonePick').onclick=phonePick;if(typeof window.showDirectoryPicker==='function')$('actions').append(btn('folder','Mode dossiers',()=>{go(root?'folder':'home')}));phoneRows()
 }
 function matchName(name,query){
@@ -246,8 +296,8 @@ async function shareGroup(a){
  try{
   const files=await Promise.all(a.map(x=>x.h.getFile()));if(!box.isConnected)return;
   const data={files},native=!!navigator.share&&(!navigator.canShare||navigator.canShare(data));
-  const total=files.reduce((s,f)=>s+f.size,0),weight=fmt(total);
-  box.innerHTML='<section class="parcel"><div class="line"><div><small>SÉLECTION</small><h3>'+files.length+' fichier'+(files.length>1?'s':'')+' · '+weight+'</h3></div><button id="plus40">＋ Ajouter</button><input id="extra40" type="file" multiple hidden></div><div id="pack40"></div></section><h3>Comment partager ?</h3><div id="sendNative"></div><p id="sendNote" role="status"></p><details id="services40" class="services40"><summary>Ouvrir une plateforme</summary><p>Joins les fichiers sur le site choisi. Ces liens ouvrent un nouvel onglet sans transmettre ta sélection.</p><div id="destinations"></div></details><details class="services40"><summary>Enregistrer une copie</summary><div id="copies"></div></details>';
+  keepPack(files);const total=files.reduce((s,f)=>s+f.size,0),weight=fmt(total);
+  box.innerHTML='<section class="parcel"><div class="line"><div><small>SÉLECTION</small><h3>'+files.length+' fichier'+(files.length>1?'s':'')+' · '+weight+'</h3></div><button id="plus40">＋ Ajouter</button><input id="extra40" type="file" multiple hidden></div><div id="pack40"></div></section><h3>Destination</h3><div id="direct41"></div><div id="sendNative"></div><p id="sendNote" role="status"></p><details id="services40" class="services40"><summary>Autres sites · ajout manuel</summary><p>Joins les fichiers sur le site choisi. Ces liens ouvrent un nouvel onglet sans transmettre ta sélection.</p><div id="destinations"></div></details><details class="services40"><summary>Enregistrer une copie</summary><div id="copies"></div></details>';
   const rebuild=next=>shareGroup(next.map(f=>({h:{kind:'file',name:f.name,getFile:async()=>f}})));
   const input=$('extra40');$('plus40').onclick=()=>input.click();
   input.onchange=()=>{if(input.files.length)return rebuild(files.concat(Array.from(input.files)))};
@@ -258,20 +308,29 @@ async function shareGroup(a){
    if(files.length>1){let remove=btn('trash','',()=>rebuild(files.filter((_,j)=>i!==j)),'flat danger');remove.setAttribute('aria-label','Retirer '+f.name+' du partage');remove.title='Retirer du partage';row.append(remove)}
    $('pack40').append(row)
   });
-  const note=$('sendNote'),email=btn('mail','E-mail',()=>{$('modal').close();mailForm(files)},'channel40');
-  email.innerHTML+='<small>Gmail ou brouillon .eml</small>';
+  const note=$('sendNote'),email=btn('mail','Brouillon',()=>{$('modal').close();mailForm(files)},'channel40');
+  email.innerHTML+='<small>Fichier e-mail .eml</small>';
   $('sendNative').append(email);
   const large=total>18*1024*1024||files.length>30;
   if(large){email.disabled=true;email.title='Maximum 18 Mo et 30 fichiers'}
   note.textContent=(large?'E-mail limité à 30 fichiers et 18 Mo. Réduis la sélection. ':'')+(native?'Choisis une application compatible sur ton appareil.':'Le partage système est indisponible pour ces fichiers. Les plateformes ci-dessous restent accessibles.');
   if(native){let b=btn('share','Applications',async()=>{try{b.disabled=true;await navigator.share(data);if(box.isConnected)$('modal').close()}catch(e){if(e.name!=='AbortError')note.textContent='Partage refusé. Essaie un fichier à la fois.'}finally{b.disabled=false}},'channel40 primary');b.innerHTML+='<small>Menu de partage de l’appareil</small>';$('sendNative').append(b)}
-  if(!native||large)$('services40').open=true;
+  if(large)$('services40').open=true;
   const videos=files.every(f=>f.type.startsWith('video/')||/\.(mp4|mov|avi|mkv|webm|m4v)$/i.test(f.name));
   const media=files.every(f=>/^(image|video)\//.test(f.type)||/\.(jpg|jpeg|png|mp4|mov|webp)$/i.test(f.name));
+  const hub=$('direct41');
+  const service=(name,tip,code,fn,enabled=true)=>{
+   const b=btn('share',name,fn,'service41 '+code);b.disabled=!enabled;
+   b.innerHTML='<b aria-hidden="true">'+({gm:'M',yt:'▶',ig:'◎'})[code]+'</b><span>'+esc(name)+'<small>'+esc(tip)+'</small></span>';hub.append(b)
+  };
+  service('Gmail',large?'Limite de 30 fichiers et 18 Mo':'Pièces jointes déjà ajoutées','gm',()=>{$('modal').close();mailForm(files,true)},!large);
+  service('YouTube',videos&&files.length===1?'Vidéo privée · Compte Google':'Choisis une seule vidéo','yt',()=>youtube41(files),videos&&files.length===1);
+  service('Instagram',!media?'Photos et vidéos uniquement':native?'Choisir Instagram dans le menu':'Importer sur le site Instagram','ig',async()=>{
+   if(!native){window.open('https://www.instagram.com/','_blank','noopener,noreferrer');note.textContent='Sur Instagram, choisis Créer puis sélectionne tes médias manuellement.';return}
+   try{await navigator.share({files})}catch(e){if(e.name!=='AbortError')note.textContent='Partage indisponible. Essaie une seule photo ou vidéo.'}
+  },media);
   const choices=[
-   ['Gmail','https://mail.google.com/mail/?view=cm&fs=1','Joindre avec le trombone'],
-   ['YouTube','https://www.youtube.com/upload',videos?'Importer la vidéo':'Sélectionnez une vidéo',videos],
-   ['Instagram','https://www.instagram.com/',media?'Créer une publication':'Photos ou vidéos uniquement',media],
+
    ['WhatsApp','https://web.whatsapp.com/','Choisir une conversation'],
    ['Outlook','https://outlook.live.com/mail/0/deeplink/compose','Joindre au message'],
    ['Google Drive','https://drive.google.com/drive/my-drive','Importer puis partager']];
