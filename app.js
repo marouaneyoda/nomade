@@ -1,4 +1,4 @@
-/* nomade-release-38 */
+/* nomade-release-39 */
 const $=id=>document.getElementById(id),paths={home:'M3 10L12 3 21 10V21H15V14H9V21H3Z',folder:'M2 6Q2 4 4 4H9L12 7H20Q22 7 22 9V18Q22 20 20 20H4Q2 20 2 18Z',star:'M12 2L15 9 22 10 17 15 18 22 12 18 6 22 7 15 2 10 9 9Z',swap:'M3 7H21L16 2M21 17H3L8 22',clock:'M22 12A10 10 0 1 1 2 12 10 10 0 1 1 22 12M12 6V12L16 15',settings:'M3 7H9M13 7H21M3 17H15M19 17H21M9 4V10H13V4ZM15 14V20H19V14Z',plus:'M12 4V20M4 12H20',search:'M18 10A8 8 0 1 1 2 10 8 8 0 1 1 18 10M16 16L22 22',help:'M22 12A10 10 0 1 1 2 12 10 10 0 1 1 22 12M9 9A3 3 0 1 1 13 12L12 14M12 18h.1',upload:'M12 16V3L6 9M12 3L18 9M3 15V21H21V15',download:'M12 3V16L6 10M12 16L18 10M3 16V21H21V16',file:'M5 2H14L20 8V22H5ZM14 2V8H20M9 13H16M9 17H15',image:'M3 3H21V21H3ZM3 17L9 11 14 16 17 13 21 17M15 8h1',video:'M3 5H16V19H3ZM16 10L22 6V18L16 14Z',music:'M9 18V5L21 3V16M9 18A3 3 0 1 1 3 18 3 3 0 1 1 9 18M21 16A3 3 0 1 1 15 16 3 3 0 1 1 21 16',grid:'M3 3H10V10H3ZM14 3H21V10H14ZM3 14H10V21H3ZM14 14H21V21H14Z',list:'M3 5H21M3 12H21M3 19H21',refresh:'M20 10A8 8 0 1 0 19 17M20 4V10H14'};
 const icon=k=>'<svg aria-hidden="true" viewBox="0 0 24 24"><path d="'+paths[k]+'"/></svg>',esc=t=>String(t).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'),btn=(k,t,fn,cls='')=>{let b=document.createElement('button');b.innerHTML=icon(k)+esc(t);b.className=cls;b.onclick=fn;return b},fmt=n=>{let i=Math.min(4,Math.floor(Math.log(Math.max(1,n))/Math.log(1024)));return (n/1024**i).toLocaleString('fr',{maximumFractionDigits:1})+' '+['o','Ko','Mo','Go','To'][i]},pages={home:'Vue d’ensemble',stats:'Analyse',folder:'Mes fichiers',star:'Favoris',clock:'Récents',swap:'Transferts',tools:'Outils',trash:'Corbeille',settings:'Réglages'},types={file:['Documents','#e8f1ff','#3477df'],image:['Images','#fff0e3','#e07828'],video:['Vidéos','#f1eaff','#8647d6'],music:['Audio','#dcf8f1','#008972']};
 function type(h){if(h.kind==='directory')return 'folder';let x=h.name.split('.').pop().toLowerCase();return /^(jpg|jpeg|gif|webp|svg|png|bmp|heic|avif)$/.test(x)?'image':/^(mp4|mov|avi|mkv|webm|m4v)$/.test(x)?'video':/^(wav|flac|mp3|aac|ogg|m4a|opus)$/.test(x)?'music':/^(pdf|docx?|pptx?|xlsx?|txt|csv|odt|md|rtf)$/.test(x)?'file':'other'}
@@ -118,18 +118,67 @@ function phonePick(){
  input.onchange=()=>{if(!input.files.length)return;for(const f of input.files){const h={name:f.name,kind:'file',getFile:async()=>f};const x={h,kind:type(h),mobile:true,size:f.size,parts:[f.name],route:[h]};pocket.push(x);marked.add(x)}go(portable?'home':'selection')};input.click()
 }
 function phoneView(){
- $('title').textContent=portable?'Mes fichiers':'Ma sélection';$('q').placeholder='Rechercher un fichier';$('q').disabled=false;
- $('view').innerHTML=(!pocket.length?'<section class="banner"><div><div class="over">NOMADE 3.8</div><h2>Partager depuis cet appareil</h2><p>Choisissez vos photos, vidéos ou documents pour les consulter et les envoyer.</p><button class="primary" id="phonePick">＋ Choisir des fichiers</button></div></section>':'<button class="primary" id="phonePick">＋ Ajouter des fichiers</button>')+'<p class="phoneHint">La sélection reste disponible jusqu’au rechargement. Retirer un fichier conserve l’original.'+(portable?' Pour gérer des dossiers, ouvrez ce site dans Chrome ou Edge sur PC.':'')+'</p><div id="phoneBulk" class="row"></div><div id="phoneList"></div>';
+ $('title').textContent=portable?'Mes fichiers':'Ma sélection';$('q').placeholder='Recherche · ext:pdf -copie';$('q').disabled=false;
+ $('view').innerHTML=(!pocket.length?'<section class="banner"><div><div class="over">NOMADE 3.9</div><h2>Partager depuis cet appareil</h2><p>Choisissez vos photos, vidéos ou documents pour les consulter et les envoyer.</p><button class="primary" id="phonePick">＋ Choisir des fichiers</button></div></section>':'<button class="primary" id="phonePick">＋ Ajouter des fichiers</button>')+'<p class="phoneHint">La sélection reste disponible jusqu’au rechargement. Retirer un fichier conserve l’original.'+(portable?' Pour gérer des dossiers, ouvrez ce site dans Chrome ou Edge sur PC.':'')+'</p><div id="phoneBulk" class="row"></div><div id="phoneList"></div>';
  $('phonePick').onclick=phonePick;if(typeof window.showDirectoryPicker==='function')$('actions').append(btn('folder','Mode dossiers',()=>{go(root?'folder':'home')}));phoneRows()
 }
+function matchName(name,query){
+ const clean=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase(),n=clean(name);
+ return clean(query).split(/\s+/).every(t=>t.startsWith('ext:')?t.slice(4).split(',').some(e=>n.endsWith('.'+e)):t.startsWith('-')&&t.length>1?!n.includes(t.slice(1)):n.includes(t))
+}
+function inventoryCSV(files){
+ const cell=v=>{let s=String(v).replace(/[\r\n\t]/g,' ');return '"'+(/^[\s]*[=+@-]/.test(s)?"'":'')+s.replaceAll('"','""')+'"'};
+ return '\ufeffNom;Octets;Type;Modification UTC\r\n'+files.map(f=>[f.name,f.size,f.type||'Inconnu',new Date(f.lastModified).toISOString()].map(cell).join(';')).join('\r\n')
+}
+async function sameData(a,b,active){
+ if(a.size!==b.size)return false;
+ for(let i=0;i<a.size;i+=1048576){
+ if(!active())throw Error('Analyse arrêtée');
+ const [x,y]=await Promise.all([a,b].map(async f=>new Uint8Array(await f.slice(i,i+1048576).arrayBuffer())));
+ if(x.length!==y.length||!x.every((v,k)=>v===y[k]))return false
+ }return true
+}
+async function duplicates(files,active,progress){
+ const sizes=new Map(),groups=[];
+ for(const f of files){if(!sizes.has(f.size))sizes.set(f.size,[]);sizes.get(f.size).push(f)}
+ for(const batch of sizes.values()){if(batch.length<2)continue;
+ const sets=[];for(const f of batch){if(!active())throw Error('Analyse arrêtée');progress(f);
+ let found=false;for(const group of sets){if(await sameData(group[0],f,active)){group.push(f);found=true;break}}
+ if(!found)sets.push([f])}
+ for(const g of sets)if(g.length>1)groups.push(g)
+ }return groups
+}
+async function reviewFiles(rows){
+ modal('Bilan de la sélection','<div id="reviewBox" aria-live="polite">Lecture des propriétés…</div>');
+ const box=$('reviewBox'),active=()=>box.isConnected&&$('modal').open;
+ try{
+ const files=[];for(const x of rows){if(!active())return;files.push(await x.h.getFile())}
+ if(!active())return;
+ files.sort((a,b)=>b.size-a.size);let sum=files.reduce((s,f)=>s+f.size,0);
+ box.innerHTML='<section class="summary39"><small>'+files.length+' fichier(s) sélectionné(s)</small><h2>'+esc(fmt(sum))+'</h2><p>'+(sum>18*1024*1024||files.length>30?'Limite e-mail de Nomade dépassée. Réduisez la sélection.':'Sélection compatible avec la limite de taille de Nomade.')+'</p></section><h3>Les plus volumineux</h3>';
+ for(const f of files.slice(0,5)){let r=document.createElement('div');r.className='metric39';r.innerHTML='<span>'+esc(f.name)+'</span><strong>'+esc(fmt(f.size))+'</strong><progress max="'+(sum||1)+'" value="'+f.size+'"></progress>';box.append(r)}
+ const actions=document.createElement('div'),out=document.createElement('div');actions.className='row';box.append(actions,out);
+ const scanBtn=btn('search','Trouver les doublons',async()=>{
+ scanBtn.disabled=true;let stop=false;const cancel=btn('trash','Arrêter',()=>{stop=true});actions.append(cancel);
+ try{const sets=await duplicates(files,()=>active()&&!stop,f=>out.textContent='Comparaison locale de '+f.name);if(!active())return;
+ out.textContent=sets.length?sets.length+' groupe(s) identique(s) · '+fmt(sets.reduce((n,g)=>n+g[0].size*(g.length-1),0))+' de copies supplémentaires. Aucun fichier supprimé.':'Aucun doublon dans la sélection.';
+ for(const g of sets){const p=document.createElement('p');p.textContent=fmt(g[0].size)+' par fichier · '+g.map(f=>f.name).join(' • ');out.append(p)}
+ }catch(e){out.textContent=e.message}finally{cancel.remove();scanBtn.disabled=false}
+ },'primary');
+ scanBtn.disabled=files.length<2;
+ actions.append(scanBtn,btn('download','Exporter en CSV',()=>{const a=document.createElement('a'),url=URL.createObjectURL(new Blob([inventoryCSV(files)],{type:'text/csv;charset=utf-8'}));a.href=url;a.download='Nomade-inventaire.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),60000)}));
+ out.textContent='Comparaison octet par octet sur cet appareil. Aucun envoi en ligne.'
+ }catch(e){box.textContent='Lecture impossible. Vérifiez l’accès aux fichiers et recommencez.'}
+}
+
 function phoneRows(){
- const list=$('phoneList'),bar=$('phoneBulk'),q=$('q').value.trim().toLowerCase(),rows=pocket.filter(x=>x.h.name.toLowerCase().includes(q));
+ const list=$('phoneList'),bar=$('phoneBulk'),q=$('q').value.trim().toLowerCase(),rows=pocket.filter(x=>matchName(x.h.name,q));
  list.replaceChildren();bar.replaceChildren();
  if(!pocket.length)return;
  let selected=[...marked],all=rows.length&&rows.every(x=>marked.has(x));
  const total=document.createElement('strong');total.textContent=selected.length+' sélectionné(s) · '+fmt(selected.reduce((n,x)=>n+x.size,0));bar.append(total);
  if(rows.length)bar.append(btn('file',all?'Désélectionner':'Tout sélectionner',()=>{for(const x of rows)all?marked.delete(x):marked.add(x);phoneRows()}));
- if(selected.length)bar.append(btn('share','Partager',()=>shareGroup(selected),'primary'),btn('mail','E-mail',()=>emailSelection(selected)));
+ if(selected.length)bar.append(btn('stats','Bilan et doublons',()=>reviewFiles(selected)),btn('share','Partager',()=>shareGroup(selected),'primary'),btn('mail','E-mail',()=>emailSelection(selected)));
  if(!rows.length)list.textContent='Aucun résultat';
  for(const x of rows){const row=document.createElement('article'),check=document.createElement('input');check.type='checkbox';check.checked=marked.has(x);check.setAttribute('aria-label','Sélectionner '+x.h.name);check.onchange=()=>{check.checked?marked.add(x):marked.delete(x);phoneRows()};
  const open=btn(types[x.kind]?x.kind:'file',x.h.name,()=>info(x),'flat phoneName');const size=document.createElement('small');size.textContent=fmt(x.size);open.append(size);
@@ -137,10 +186,11 @@ function phoneRows(){
 }
 
 function draw(){
+$('q').title='Combinez des mots, ext:jpg,png et -copie pour exclure un terme.';
 $("rail").classList.remove("expanded");$("menuToggle").setAttribute("aria-expanded","false");
 $('nav').replaceChildren();if(!portable&&pocket.length)$('nav').append(btn('file','Sélection ('+pocket.length+')',()=>go('selection'),page==='selection'?'active':''));for(let [k,t] of Object.entries(pages)){if(k==='settings'||(portable&&k!=='home'))continue;let b=btn(k,t,()=>go(k),page===k?'active':'');if(k==='swap')b.innerHTML+='<span id="badge"></span>';$('nav').append(b)}
 $('settings').hidden=portable;$('menuToggle').hidden=portable;$('settings').className=page==='settings'?'active':'';$('title').textContent=pages[page];$('account').innerHTML='<small>Dossier lié</small><br><strong>'+esc(root?root.name:'Aucun dossier')+'</strong><br>';$('account').append(btn('folder',root?'Changer':'Choisir',pick,'flat'));
-let v=$('view'),a=$('actions');v.replaceChildren();a.replaceChildren();$('q').disabled=['settings','swap','tools','stats','trash'].includes(page);$('q').placeholder=page==='star'?'Chercher dans les favoris…':page==='clock'?'Chercher dans les récents…':'Rechercher dans ce dossier…';
+let v=$('view'),a=$('actions');v.replaceChildren();a.replaceChildren();$('q').disabled=['settings','swap','tools','stats','trash'].includes(page);$('q').placeholder=page==='star'?'Chercher dans les favoris…':page==='clock'?'Chercher dans les récents…':'Rechercher… ex. vacances ext:jpg,png -copie';
 renderTransfers();
 if(portable||page==='selection')return phoneView();
 if(page==='trash'){binPage(v,a);return}if(page==='stats'){analysisPage(v,a);return}if(page==='tools'){tools(v);return}if(page==='swap'){a.append(btn('download','Rapport',exportJobs));a.append(btn('refresh','Masquer les terminés',()=>{jobs=ongoing();draw()}));v.innerHTML='<p>Débit moyen de la copie locale. Vérifiez l’envoi Internet dans votre service cloud.</p><div id="jobs"></div>';if(!jobs.length)$('jobs').innerHTML='<div class="panel">'+empty('swap','Aucun transfert','Les copies de cette session apparaîtront ici.')+'</div>';renderTransfers();return}
@@ -151,7 +201,7 @@ if(root&&['folder','home'].includes(page)){let expl=document.createElement('p');
 $('sort').hidden=page==='clock';$('sort').style.display=page==='clock'?'none':'';$('sort').value=sort;$('sort').onchange=e=>{sort=e.target.value;render()};$('layout').onclick=()=>{grid=!grid;save();draw()};render();
 if(root&&['folder','home'].includes(page)){let drop=document.createElement('div');drop.className='drop';drop.innerHTML=icon('upload')+' Déposez ici vos fichiers ou dossiers';drop.ondragover=e=>{e.preventDefault();drop.classList.add('drag')};drop.ondragleave=()=>drop.classList.remove('drag');drop.ondrop=async e=>{e.preventDefault();drop.classList.remove('drag');try{let d=current(),arr=(await Promise.all([...e.dataTransfer.items].map(i=>i.getAsFileSystemHandle()))).filter(Boolean);if(arr.length&&confirm('Copier dans '+d.name+' ? Le service cloud peut envoyer ces données sur Internet.'))enqueue(arr,d,false)}catch(e){toast('Utilisez le bouton Ajouter pour ces fichiers.')}};v.append(drop)}}
 function render(){
-if(!$('files'))return;let query=$('q').value.trim().toLowerCase(),arr=(page==='star'?stars:page==='clock'?recent:items).filter(x=>(!filter||x.kind===filter)&&x.h.name.toLowerCase().includes(query));
+if(!$('files'))return;let query=$('q').value.trim().toLowerCase(),arr=(page==='star'?stars:page==='clock'?recent:items).filter(x=>(!filter||x.kind===filter)&&matchName(x.h.name,query));
 if(page!=='clock'&&['date','size'].includes(sort)){let k=sort==='date'?'time':'bytes';arr.sort((a,b)=>(b[k]??-1)-(a[k]??-1))}else if(page!=='clock')arr.sort((a,b)=>(sort==='type'?a.kind.localeCompare(b.kind):Number(b.kind==='folder')-Number(a.kind==='folder'))||(sort==='za'?-1:1)*a.h.name.localeCompare(b.h.name,'fr',{numeric:true}));
 visible=arr.slice(0,limit);for(let id of chosen.keys())if(!visible.some(x=>x.id===id))chosen.delete(id);bulk();let files=$('files');files.className='panel'+(grid&&arr.length?' grid':'');$('subtitle').textContent=(filter?types[filter][0]:page==='clock'?'Consultés récemment':page==='star'?'Éléments suivis':'Tous les fichiers')+(root?' · '+arr.length:'');files.replaceChildren();$('more').replaceChildren();
 if(!arr.length){let [t,p]=!root?['Prêt à accueillir vos fichiers','Liez un dossier pour afficher son contenu ici.']:query||filter?['Aucun résultat','Essayez un autre nom ou retirez le filtre.']:page==='star'?['Aucun favori','Cliquez sur une étoile pour retrouver un élément ici.']:page==='clock'?['Aucun élément récent','Les dossiers ouverts et les fichiers récupérés apparaîtront ici.']:['Ce dossier est vide','Ajoutez des fichiers ou déposez-les dans la zone ci-dessous.'];files.innerHTML=empty(page,t,p);if(query||filter)files.firstChild.append(btn('refresh','Tout afficher',()=>go(page)));return}
@@ -335,7 +385,7 @@ const b=$('bulk');if(!b)return;b.replaceChildren();if(!visible.length)return;
 let all=chosen.size===visible.length;
 b.append(btn('list',all?'Désélectionner':'Sélectionner la page',()=>{chosen.clear();if(!all)for(let x of visible)chosen.set(x.id,x);render()},'flat'));
 if(visible.some(x=>x.h.kind==='file'))b.append(btn('file','Fichiers seuls',()=>{chosen.clear();for(let x of visible)if(x.h.kind==='file')chosen.set(x.id,x);render()},'flat'));if(!chosen.size)return;
-let group=Array.from(chosen.values());b.append(action('trash','Supprimer la sélection',()=>confirmFiles(group,'trash')));if(group.every(x=>x.h.kind==='file'))b.append(action('mail','E-mail',()=>emailSelection(group)),action('share','Partager',()=>shareGroup(group)));let label=document.createElement('small');
+let group=Array.from(chosen.values());const ready=group.filter(x=>x.h.kind==='file');if(ready.length)b.append(btn('stats','Bilan des fichiers et doublons',()=>reviewFiles(ready)));b.append(action('trash','Supprimer la sélection',()=>confirmFiles(group,'trash')));if(group.every(x=>x.h.kind==='file'))b.append(action('mail','E-mail',()=>emailSelection(group)),action('share','Partager',()=>shareGroup(group)));let label=document.createElement('small');
 label.textContent=group.length+' sélectionné(s) · '+fmt(group.reduce((sum,x)=>sum+(x.bytes||0),0))+' hors dossiers';
 b.append(label,btn('download','Copier vers…',async()=>{try{let d=await showDirectoryPicker({id:'group',mode:'readwrite'});if(confirm('Copier '+group.length+' élément(s) vers '+d.name+' ? Le dossier peut être synchronisé en ligne.')){chosen.clear();enqueue(group.map(x=>x.h),d,true);go('swap')}}catch(e){fail(e)}},'primary'),btn('star','Ajouter aux favoris',()=>{for(let x of group)if(!stars.some(f=>f.id===x.id))stars.push(x);chosen.clear();render()}));
 }
