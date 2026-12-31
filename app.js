@@ -1,4 +1,4 @@
-/* nomade-release-41 */
+/* nomade-release-50 */
 const $=id=>document.getElementById(id),paths={home:'M3 10L12 3 21 10V21H15V14H9V21H3Z',folder:'M2 6Q2 4 4 4H9L12 7H20Q22 7 22 9V18Q22 20 20 20H4Q2 20 2 18Z',star:'M12 2L15 9 22 10 17 15 18 22 12 18 6 22 7 15 2 10 9 9Z',swap:'M3 7H21L16 2M21 17H3L8 22',clock:'M22 12A10 10 0 1 1 2 12 10 10 0 1 1 22 12M12 6V12L16 15',settings:'M3 7H9M13 7H21M3 17H15M19 17H21M9 4V10H13V4ZM15 14V20H19V14Z',plus:'M12 4V20M4 12H20',search:'M18 10A8 8 0 1 1 2 10 8 8 0 1 1 18 10M16 16L22 22',help:'M22 12A10 10 0 1 1 2 12 10 10 0 1 1 22 12M9 9A3 3 0 1 1 13 12L12 14M12 18h.1',upload:'M12 16V3L6 9M12 3L18 9M3 15V21H21V15',download:'M12 3V16L6 10M12 16L18 10M3 16V21H21V16',file:'M5 2H14L20 8V22H5ZM14 2V8H20M9 13H16M9 17H15',image:'M3 3H21V21H3ZM3 17L9 11 14 16 17 13 21 17M15 8h1',video:'M3 5H16V19H3ZM16 10L22 6V18L16 14Z',music:'M9 18V5L21 3V16M9 18A3 3 0 1 1 3 18 3 3 0 1 1 9 18M21 16A3 3 0 1 1 15 16 3 3 0 1 1 21 16',grid:'M3 3H10V10H3ZM14 3H21V10H14ZM3 14H10V21H3ZM14 14H21V21H14Z',list:'M3 5H21M3 12H21M3 19H21',refresh:'M20 10A8 8 0 1 0 19 17M20 4V10H14'};
 const icon=k=>'<svg aria-hidden="true" viewBox="0 0 24 24"><path d="'+paths[k]+'"/></svg>',esc=t=>String(t).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'),btn=(k,t,fn,cls='')=>{let b=document.createElement('button');b.innerHTML=icon(k)+esc(t);b.className=cls;b.onclick=fn;return b},fmt=n=>{let i=Math.min(4,Math.floor(Math.log(Math.max(1,n))/Math.log(1024)));return (n/1024**i).toLocaleString('fr',{maximumFractionDigits:1})+' '+['o','Ko','Mo','Go','To'][i]},pages={home:'Vue d’ensemble',stats:'Analyse',folder:'Mes fichiers',star:'Favoris',clock:'Récents',swap:'Transferts',tools:'Outils',trash:'Corbeille',settings:'Réglages'},types={file:['Documents','#e8f1ff','#3477df'],image:['Images','#fff0e3','#e07828'],video:['Vidéos','#f1eaff','#8647d6'],music:['Audio','#dcf8f1','#008972']};
 function type(h){if(h.kind==='directory')return 'folder';let x=h.name.split('.').pop().toLowerCase();return /^(jpg|jpeg|gif|webp|svg|png|bmp|heic|avif)$/.test(x)?'image':/^(mp4|mov|avi|mkv|webm|m4v)$/.test(x)?'video':/^(wav|flac|mp3|aac|ogg|m4a|opus)$/.test(x)?'music':/^(pdf|docx?|pptx?|xlsx?|txt|csv|odt|md|rtf)$/.test(x)?'file':'other'}
@@ -116,6 +116,84 @@ $('quickShare').onclick=()=>{
  pick.onchange=()=>{if(pick.files.length)shareGroup(Array.from(pick.files,f=>({h:{kind:'file',name:f.name,getFile:async()=>f}})))};
  pick.click()
 };
+let saved50=[];
+function filter50(x,q){
+ const size=x.bytes??x.size,when=x.time,words=[];
+ for(const raw of q.toLowerCase().trim().split(/\s+/)){
+ const m=raw.match(/^(min|max|jours):(\d+(?:[.,]\d+)?)$/);
+ if(m){let val=Number(m[2].replace(',','.'));if(m[1]==='jours'){if(when==null||when<Date.now()-val*86400000)return false}
+ else if(size==null||(m[1]==='min'?size<val*1048576:size>val*1048576))return false}
+ else if(raw==='vide:oui'){if(size!==0)return false}
+ else if(raw.startsWith('type:')){if(raw.slice(5)!==x.kind)return false}
+ else words.push(raw)
+ }
+ return matchName(x.h.name,words.join(' '))
+}
+function filters50(){
+ const q=$('q'),source=q.value;
+ modal('Filtrer les fichiers','<form id="filters50" class="form50"><label class="wide50">Nom ou recherche<input id="name50" placeholder="Ex. vacances -copie"></label><label>Catégorie<select id="kind50"><option value="">Toutes</option><option value="image">Images</option><option value="video">Vidéos</option><option value="music">Audio</option><option value="file">Documents</option><option value="folder">Dossiers</option><option value="other">Autres</option></select></label><label>Extensions<input id="ext50" placeholder="jpg,png"></label><label>Minimum (Mo)<input type="number" step="any" min="0" id="min50"></label><label>Maximum (Mo)<input type="number" step="any" min="0" id="max50"></label><label>Modifiés depuis (jours)<input type="number" min="1" id="jours50" placeholder="7"></label><label><input id="zero50" type="checkbox"> Fichiers vides</label><div id="presets50" class="row wide50"></div><small class="wide50">Les recherches enregistrées restent dans cet onglet jusqu’au rechargement.</small><div class="row wide50"><button class="primary">Appliquer</button><button type="button" id="save50">Mémoriser</button><button type="button" id="reset50">Effacer</button></div><div id="error50" class="wide50" role="status"></div></form>');
+ const fields={ext:'ext50',type:'kind50',min:'min50',max:'max50',jours:'jours50'};
+ const fill=value=>{let words=[];for(let id of Object.values(fields))$(id).value='';$('zero50').checked=false;
+ for(let t of value.split(/\s+/)){let [k,v]=t.split(':');if(Object.hasOwn(fields,k)&&v)$(fields[k]).value=v.replace(k==='ext'?/ /g:/,/,'.');else if(t==='vide:oui')$('zero50').checked=true;else words.push(t)}$('name50').value=words.join(' ')};
+ fill(source);
+ const apply=t=>{q.value=t;$('modal').close();q.oninput();q.focus()};
+ const read=()=>{let terms=[$('name50').value.trim()];for(let [k,id] of Object.entries(fields)){let v=$(id).value.trim();if(k==='ext')v=v.replace(/[.\s]/g,'');if(v)terms.push(k+':'+v)}if($('zero50').checked)terms.push('vide:oui');return terms.join(' ').trim()};
+ const presets=()=>{let host=$('presets50');host.replaceChildren();
+ for(const [label,v] of [['7 jours','jours:7'],['Plus de 100 Mo','min:100'],['PDF','ext:pdf'],...saved50.map(s=>[s,s])]){
+ let b=btn('search',label,()=>fill(v),'flat');b.type='button';host.append(b)}
+ if(saved50.length){let clear=btn('trash','Oublier les recherches',()=>{saved50=[];presets()},'flat');clear.type='button';host.append(clear)}};
+ presets();$('save50').onclick=()=>{const v=read();if(v){saved50=[v,...saved50.filter(x=>x!==v)].slice(0,6);presets()}};
+ $('reset50').onclick=()=>apply('');$('filters50').onsubmit=e=>{e.preventDefault();if($('max50').value&&+$('min50').value>+$('max50').value){$('error50').textContent='Le maximum doit être au moins égal au minimum.';return}apply(read())}
+}
+async function clip50(text,b){
+ try{await navigator.clipboard.writeText(text);b.textContent='Copié ✓'}catch{b.textContent='Copie indisponible'}
+}
+function extraPreview50(f,p){
+ const bar=$('details'),img=p.querySelector('img'),media=p.querySelector('video,audio'),pre=p.querySelector('pre');
+ function add(k,t,fn){const b=btn(k,t,()=>fn(b),'flat');bar.append(b);return b}
+ add('file','Copier le nom',b=>clip50(f.name,b));
+ if(img){
+ let angle=0,zoom=1;const update=()=>{img.style.transform='rotate('+angle+'deg) scale('+zoom+')';img.style.transformOrigin='center';p.style.overflow='auto';p.style.padding=Math.round(Math.max(img.clientWidth,img.clientHeight)*(zoom-1)/2+12)+'px'};
+ add('image','Zoom +',()=>{zoom=Math.min(3,zoom+.5);update()});add('image','Zoom −',()=>{zoom=Math.max(.5,zoom-.5);update()});
+ add('refresh','Pivoter',()=>{angle=(angle+90)%360;update()});add('image','Réinitialiser',()=>{angle=0;zoom=1;update()});
+ const label=document.createElement('small');bar.prepend(label);const dimensions=()=>label.textContent=img.naturalWidth+' × '+img.naturalHeight+' px';if(img.naturalWidth)dimensions();else img.addEventListener('load',dimensions)
+ }
+ if(media){let speed=document.createElement('select');speed.setAttribute('aria-label','Vitesse de lecture');for(let v of [.5,.75,1,1.25,1.5,2])speed.add(new Option(v+' ×',v,false,v===1));speed.onchange=()=>media.playbackRate=Number(speed.value);bar.append(speed);
+ add('clock','− 10 s',()=>media.currentTime=Math.max(0,media.currentTime-10));add('clock','+ 10 s',()=>media.currentTime=Math.min(media.duration||0,media.currentTime+10));
+ if(media.tagName==='VIDEO'&&document.pictureInPictureEnabled)add('video','Mini-lecteur',async b=>{try{if(document.pictureInPictureElement===media)await document.exitPictureInPicture();else await media.requestPictureInPicture()}catch{b.textContent='Lecteur indisponible'}})
+ }
+ if(pre){let original=pre.textContent,source=original;
+ const query=document.createElement('input'),label=document.createElement('small');query.type='search';query.placeholder='Rechercher dans l’aperçu';query.setAttribute('aria-label',query.placeholder);query.className='field50';bar.append(query,label);
+ query.oninput=()=>{const key=query.value;pre.replaceChildren();let n=0,pos=0;
+ if(key){const re=new RegExp(key.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'),'gi');for(const m of source.matchAll(re)){if(n++>=300)break;const tag=document.createElement('mark');tag.textContent=m[0];pre.append(source.slice(pos,m.index),tag);pos=m.index+m[0].length}}
+ pre.append(source.slice(pos));label.textContent=key?(n>300?'300+':n)+' résultat(s)':source.length+' caractères · '+source.split('\n').length+' lignes';pre.querySelector('mark')?.scrollIntoView({block:'nearest'})};query.oninput();
+ add('file','Copier l’aperçu',b=>clip50(source,b));add('list','Retour à la ligne',()=>pre.style.whiteSpace=pre.style.whiteSpace==='pre-wrap'?'pre':'pre-wrap');
+ if(/\.json$/i.test(f.name)&&f.size<=32000)add('file','Formater le JSON',b=>{try{source=source===original?JSON.stringify(JSON.parse(original),null,2):original;query.oninput();b.textContent=source===original?'Formater le JSON':'Texte original'}catch{b.textContent='JSON invalide'}})
+ }
+}
+function packs50(files){
+ const groups=[],big=[];let current=[],size=0;
+ for(const f of files){if(f.size>mailLimit){big.push(f);continue}
+ if(current.length===30||size+f.size>mailLimit){groups.push(current);current=[];size=0}current.push(f);size+=f.size}
+ if(current.length)groups.push(current);return {groups,big}
+}
+function tools50(files,rebuild,undo){
+ const actions=$('packActions50');
+ const action=(k,t,fn)=>actions.append(btn(k,t,fn,'flat'));
+ if(undo)action('refresh','Annuler la modification',()=>shareGroup(fromFiles(undo)));
+ if(files.length>1){action('list','Trier par nom',()=>rebuild([...files].sort((a,b)=>a.name.localeCompare(b.name,'fr',{numeric:true}))));
+ action('stats','Plus lourds en premier',()=>rebuild([...files].sort((a,b)=>b.size-a.size)))}
+ let names=btn('file','Copier la liste',()=>clip50(files.map(f=>f.name+' · '+fmt(f.size)).join('\n'),names),'flat');actions.append(names);
+ const total=files.reduce((n,f)=>n+f.size,0),rate=$('rate50'),eta=$('eta50');
+ rate.oninput=()=>{let seconds=total*8/(Number(rate.value)*1000000);eta.textContent=rate.value>0?'Durée théorique · '+(seconds<60?Math.ceil(seconds)+' s':seconds<3600?Math.ceil(seconds/60)+' min':(seconds/3600).toFixed(1)+' h'):'Indique un débit positif'};rate.oninput();
+ const {groups,big}=packs50(files);
+ if(groups.length>1||big.length){const host=$('packs50');host.hidden=false;host.innerHTML='<strong>Préparer les e-mails séparément</strong><p>Chaque bouton ouvre un message avec ses pièces jointes. Aucun envoi automatique.</p>';
+ if(big.length){const p=document.createElement('p');p.className='danger';p.textContent='Hors limite, exclus des messages · '+big.map(f=>f.name).join(', ');host.append(p)}
+ for(let [i,group] of groups.entries()){host.append(btn('mail','Message '+(i+1)+' · '+group.length+' fichier(s) · '+fmt(group.reduce((n,f)=>n+f.size,0)),()=>{$('modal').close();mailForm(group,true)}))}
+ }
+}
+
+$('filter50').onclick=filters50;
 let lastPack=[];
 function keepPack(files){lastPack=files.slice();$('resume41').hidden=false}
 function fromFiles(files){return files.map(f=>({h:{name:f.name,kind:'file',getFile:async()=>f}}))}
@@ -127,7 +205,7 @@ function command41(){
  const commands=[['Partager des fichiers',()=>$('quickShare').click()],['Écrire un e-mail',()=>mailForm()],['Changer de thème',()=>$('night').click()]];
  if(lastPack.length)commands.push(['Reprendre le dernier partage',()=>$('resume41').click()],['Oublier la dernière sélection',()=>{lastPack=[];$('resume41').hidden=true;toast('Sélection oubliée. Originaux conservés.')}]);
  for(const [k,t] of [['dense41','Affichage compact'],['contrast41','Contraste renforcé']]){const on=document.body.classList.contains(k);commands.push([(on?'Désactiver':'Activer')+' · '+t,()=>display41(k,!on)])}
- if(!portable)for(const [k,t] of Object.entries(pages))commands.push([t,()=>go(k)]);
+ if(!$('filter50').hidden)commands.push(['Filtrer les fichiers',filters50]);if(!portable)for(const [k,t] of Object.entries(pages))commands.push([t,()=>go(k)]);
  const input=$('find41'),host=$('commands41');
  input.oninput=()=>{host.replaceChildren();for(const [name,fn] of commands)if(matchName(name,input.value))host.append(btn('list',name,()=>{$('modal').close();fn()},'flat'));if(!host.childElementCount)host.textContent='Aucune action trouvée.'};
  input.oninput();input.focus()
@@ -185,11 +263,11 @@ let pocket=[],marked=new Set();
 $('menuToggle').onclick=()=>{let on=$('rail').classList.toggle('expanded');$('menuToggle').setAttribute('aria-expanded',String(on))};
 function phonePick(){
  const input=document.createElement('input');input.type='file';input.multiple=true;
- input.onchange=()=>{if(!input.files.length)return;for(const f of input.files){const h={name:f.name,kind:'file',getFile:async()=>f};const x={h,kind:type(h),mobile:true,size:f.size,parts:[f.name],route:[h]};pocket.push(x);marked.add(x)}go(portable?'home':'selection')};input.click()
+ input.onchange=()=>{if(!input.files.length)return;for(const f of input.files){const h={name:f.name,kind:'file',getFile:async()=>f};const x={h,kind:type(h),mobile:true,size:f.size,time:f.lastModified,parts:[f.name],route:[h]};pocket.push(x);marked.add(x)}go(portable?'home':'selection')};input.click()
 }
 function phoneView(){
  $('title').textContent=portable?'Mes fichiers':'Ma sélection';$('q').placeholder='Recherche · ext:pdf -copie';$('q').disabled=false;
- $('view').innerHTML=(!pocket.length?'<section class="banner"><div><div class="over">NOMADE 4.1</div><h2>Partager depuis cet appareil</h2><p>Choisissez vos photos, vidéos ou documents pour les consulter et les envoyer.</p><button class="primary" id="phonePick">＋ Choisir des fichiers</button></div></section>':'<button class="primary" id="phonePick">＋ Ajouter des fichiers</button>')+'<p class="phoneHint">La sélection reste disponible jusqu’au rechargement. Retirer un fichier conserve l’original.'+(portable?' Pour gérer des dossiers, ouvrez ce site dans Chrome ou Edge sur PC.':'')+'</p><div id="phoneBulk" class="row"></div><div id="phoneList"></div>';
+ $('view').innerHTML=(!pocket.length?'<section class="banner"><div><div class="over">NOMADE 5.0</div><h2>Partager depuis cet appareil</h2><p>Choisissez vos photos, vidéos ou documents pour les consulter et les envoyer.</p><button class="primary" id="phonePick">＋ Choisir des fichiers</button></div></section>':'<button class="primary" id="phonePick">＋ Ajouter des fichiers</button>')+'<p class="phoneHint">La sélection reste disponible jusqu’au rechargement. Retirer un fichier conserve l’original.'+(portable?' Pour gérer des dossiers, ouvrez ce site dans Chrome ou Edge sur PC.':'')+'</p><div id="phoneBulk" class="row"></div><div id="phoneList"></div>';
  $('phonePick').onclick=phonePick;if(typeof window.showDirectoryPicker==='function')$('actions').append(btn('folder','Mode dossiers',()=>{go(root?'folder':'home')}));phoneRows()
 }
 function matchName(name,query){
@@ -242,12 +320,12 @@ async function reviewFiles(rows){
 }
 
 function phoneRows(){
- const list=$('phoneList'),bar=$('phoneBulk'),q=$('q').value.trim().toLowerCase(),rows=pocket.filter(x=>matchName(x.h.name,q));
+ const list=$('phoneList'),bar=$('phoneBulk'),q=$('q').value.trim().toLowerCase(),rows=pocket.filter(x=>filter50(x,q));
  list.replaceChildren();bar.replaceChildren();
  if(!pocket.length)return;
  let selected=[...marked],all=rows.length&&rows.every(x=>marked.has(x));
  const total=document.createElement('strong');total.textContent=selected.length+' sélectionné(s) · '+fmt(selected.reduce((n,x)=>n+x.size,0));bar.append(total);
- if(rows.length)bar.append(btn('file',all?'Désélectionner':'Tout sélectionner',()=>{for(const x of rows)all?marked.delete(x):marked.add(x);phoneRows()}));
+ if(rows.length)bar.append(btn('list','Inverser',()=>{for(const x of rows)marked.has(x)?marked.delete(x):marked.add(x);phoneRows()}));if(rows.length)bar.append(btn('file',all?'Désélectionner':'Tout sélectionner',()=>{for(const x of rows)all?marked.delete(x):marked.add(x);phoneRows()}));
  if(selected.length)bar.append(btn('stats','Bilan et doublons',()=>reviewFiles(selected)),btn('share','Partager',()=>shareGroup(selected),'primary'),btn('mail','E-mail',()=>emailSelection(selected)));
  if(!rows.length)list.textContent='Aucun résultat';
  for(const x of rows){const row=document.createElement('article'),check=document.createElement('input');check.type='checkbox';check.checked=marked.has(x);check.setAttribute('aria-label','Sélectionner '+x.h.name);check.onchange=()=>{check.checked?marked.add(x):marked.delete(x);phoneRows()};
@@ -256,6 +334,7 @@ function phoneRows(){
 }
 
 function draw(){
+$('filter50').hidden=!portable&&!['home','folder','selection','star','clock'].includes(page);
 $('q').title='Combinez des mots, ext:jpg,png et -copie pour exclure un terme.';
 $("rail").classList.remove("expanded");$("menuToggle").setAttribute("aria-expanded","false");
 $('nav').replaceChildren();if(!portable&&pocket.length)$('nav').append(btn('file','Sélection ('+pocket.length+')',()=>go('selection'),page==='selection'?'active':''));for(let [k,t] of Object.entries(pages)){if(k==='settings'||(portable&&k!=='home'))continue;let b=btn(k,t,()=>go(k),page===k?'active':'');if(k==='swap')b.innerHTML+='<span id="badge"></span>';$('nav').append(b)}
@@ -271,7 +350,7 @@ if(root&&['folder','home'].includes(page)){let expl=document.createElement('p');
 $('sort').hidden=page==='clock';$('sort').style.display=page==='clock'?'none':'';$('sort').value=sort;$('sort').onchange=e=>{sort=e.target.value;render()};$('layout').onclick=()=>{grid=!grid;save();draw()};render();
 if(root&&['folder','home'].includes(page)){let drop=document.createElement('div');drop.className='drop';drop.innerHTML=icon('upload')+' Déposez ici vos fichiers ou dossiers';drop.ondragover=e=>{e.preventDefault();drop.classList.add('drag')};drop.ondragleave=()=>drop.classList.remove('drag');drop.ondrop=async e=>{e.preventDefault();drop.classList.remove('drag');try{let d=current(),arr=(await Promise.all([...e.dataTransfer.items].map(i=>i.getAsFileSystemHandle()))).filter(Boolean);if(arr.length&&confirm('Copier dans '+d.name+' ? Le service cloud peut envoyer ces données sur Internet.'))enqueue(arr,d,false)}catch(e){toast('Utilisez le bouton Ajouter pour ces fichiers.')}};v.append(drop)}}
 function render(){
-if(!$('files'))return;let query=$('q').value.trim().toLowerCase(),arr=(page==='star'?stars:page==='clock'?recent:items).filter(x=>(!filter||x.kind===filter)&&matchName(x.h.name,query));
+if(!$('files'))return;let query=$('q').value.trim().toLowerCase(),arr=(page==='star'?stars:page==='clock'?recent:items).filter(x=>(!filter||x.kind===filter)&&filter50(x,query));
 if(page!=='clock'&&['date','size'].includes(sort)){let k=sort==='date'?'time':'bytes';arr.sort((a,b)=>(b[k]??-1)-(a[k]??-1))}else if(page!=='clock')arr.sort((a,b)=>(sort==='type'?a.kind.localeCompare(b.kind):Number(b.kind==='folder')-Number(a.kind==='folder'))||(sort==='za'?-1:1)*a.h.name.localeCompare(b.h.name,'fr',{numeric:true}));
 visible=arr.slice(0,limit);for(let id of chosen.keys())if(!visible.some(x=>x.id===id))chosen.delete(id);bulk();let files=$('files');files.className='panel'+(grid&&arr.length?' grid':'');$('subtitle').textContent=(filter?types[filter][0]:page==='clock'?'Consultés récemment':page==='star'?'Éléments suivis':'Tous les fichiers')+(root?' · '+arr.length:'');files.replaceChildren();$('more').replaceChildren();
 if(!arr.length){let [t,p]=!root?['Prêt à accueillir vos fichiers','Liez un dossier pour afficher son contenu ici.']:query||filter?['Aucun résultat','Essayez un autre nom ou retirez le filtre.']:page==='star'?['Aucun favori','Cliquez sur une étoile pour retrouver un élément ici.']:page==='clock'?['Aucun élément récent','Les dossiers ouverts et les fichiers récupérés apparaîtront ici.']:['Ce dossier est vide','Ajoutez des fichiers ou déposez-les dans la zone ci-dessous.'];files.innerHTML=empty(page,t,p);if(query||filter)files.firstChild.append(btn('refresh','Tout afficher',()=>go(page)));return}
@@ -289,7 +368,7 @@ let changing=false;
 Object.assign(paths,{trash:'M3 6H21M9 6V3H15V6M5 6L6 21H18L19 6M10 10V17M14 10V17',share:'M8 11L16 6M8 13L16 18M8 12A3 3 0 1 1 2 12 3 3 0 1 1 8 12M22 5A3 3 0 1 1 16 5 3 3 0 1 1 22 5M22 19A3 3 0 1 1 16 19 3 3 0 1 1 22 19'});
 function action(k,title,fn,compact=false){let b=btn(k,compact?'':title,fn,k==='trash'?'flat danger':'flat');b.title=title;b.setAttribute('aria-label',title);return b}
 function namesOf(a){return '<ul class="names">'+a.map(x=>'<li>'+esc(x.parts?x.parts.join('/'):x.route.slice(1).map(z=>z.name).join('/'))+'</li>').join('')+'</ul>'}
-async function shareGroup(a){
+async function shareGroup(a,undo=null){
  if(!a.length||a.some(x=>x.h.kind!=='file'))return toast('Choisissez uniquement des fichiers.');
  modal('Partager des fichiers','<div id="sendBox">Préparation des fichiers…</div>');
  const box=$('sendBox');
@@ -297,8 +376,8 @@ async function shareGroup(a){
   const files=await Promise.all(a.map(x=>x.h.getFile()));if(!box.isConnected)return;
   const data={files},native=!!navigator.share&&(!navigator.canShare||navigator.canShare(data));
   keepPack(files);const total=files.reduce((s,f)=>s+f.size,0),weight=fmt(total);
-  box.innerHTML='<section class="parcel"><div class="line"><div><small>SÉLECTION</small><h3>'+files.length+' fichier'+(files.length>1?'s':'')+' · '+weight+'</h3></div><button id="plus40">＋ Ajouter</button><input id="extra40" type="file" multiple hidden></div><div id="pack40"></div></section><h3>Destination</h3><div id="direct41"></div><div id="sendNative"></div><p id="sendNote" role="status"></p><details id="services40" class="services40"><summary>Autres sites · ajout manuel</summary><p>Joins les fichiers sur le site choisi. Ces liens ouvrent un nouvel onglet sans transmettre ta sélection.</p><div id="destinations"></div></details><details class="services40"><summary>Enregistrer une copie</summary><div id="copies"></div></details>';
-  const rebuild=next=>shareGroup(next.map(f=>({h:{kind:'file',name:f.name,getFile:async()=>f}})));
+  box.innerHTML='<section class="parcel"><div class="line"><div><small>SÉLECTION</small><h3>'+files.length+' fichier'+(files.length>1?'s':'')+' · '+weight+'</h3></div><button id="plus40">＋ Ajouter</button><input id="extra40" type="file" multiple hidden></div><div id="pack40"></div><details class="prep50"><summary>Organiser et estimer la durée</summary><div id="packActions50" class="row"></div><label>Débit montant en Mbit/s <input id="rate50" type="number" min="0.01" step="any" value="10"></label><p id="eta50"></p></details></section><div id="packs50" hidden></div><h3>Destination</h3><div id="direct41"></div><div id="sendNative"></div><p id="sendNote" role="status"></p><details id="services40" class="services40"><summary>Autres sites · ajout manuel</summary><p>Joins les fichiers sur le site choisi. Ces liens ouvrent un nouvel onglet sans transmettre ta sélection.</p><div id="destinations"></div></details><details class="services40"><summary>Enregistrer une copie</summary><div id="copies"></div></details>';
+  const rebuild=next=>shareGroup(next.map(f=>({h:{kind:'file',name:f.name,getFile:async()=>f}})),files);tools50(files,rebuild,undo);
   const input=$('extra40');$('plus40').onclick=()=>input.click();
   input.onchange=()=>{if(input.files.length)return rebuild(files.concat(Array.from(input.files)))};
   files.forEach((f,i)=>{
@@ -477,7 +556,7 @@ async function measureFolder(x){
 document.addEventListener('keydown',e=>{if(e.key==='Delete'&&!e.repeat&&!$('modal').open&&chosen.size&&!e.target.matches('input,textarea,select,[contenteditable]')&&['home','folder','star','clock'].includes(page)){e.preventDefault();confirmFiles([...chosen.values()],'trash')}});
 function bulk(){
 const b=$('bulk');if(!b)return;b.replaceChildren();if(!visible.length)return;
-let all=chosen.size===visible.length;
+let all=chosen.size===visible.length;b.append(btn('list','Inverser la page',()=>{for(const x of visible)chosen.has(x.id)?chosen.delete(x.id):chosen.set(x.id,x);render()},'flat'));
 b.append(btn('list',all?'Désélectionner':'Sélectionner la page',()=>{chosen.clear();if(!all)for(let x of visible)chosen.set(x.id,x);render()},'flat'));
 if(visible.some(x=>x.h.kind==='file'))b.append(btn('file','Fichiers seuls',()=>{chosen.clear();for(let x of visible)if(x.h.kind==='file')chosen.set(x.id,x);render()},'flat'));if(!chosen.size)return;
 let group=Array.from(chosen.values());const ready=group.filter(x=>x.h.kind==='file');if(ready.length)b.append(btn('stats','Bilan des fichiers et doublons',()=>reviewFiles(ready)));b.append(action('trash','Supprimer la sélection',()=>confirmFiles(group,'trash')));if(group.every(x=>x.h.kind==='file'))b.append(action('mail','E-mail',()=>emailSelection(group)),action('share','Partager',()=>shareGroup(group)));let label=document.createElement('small');
@@ -508,7 +587,7 @@ if(n===scanToken){r.files.sort((a,b)=>b.size-a.size);report=r;if(page==='stats')
 async function info(x){try{let f=await x.h.getFile();if(!x.analysis)remember(x);modal(f.name,'<p>'+esc(f.type||category(x.kind))+' · '+fmt(f.size)+' · '+new Date(f.lastModified).toLocaleString('fr')+'</p><div id="preview"></div><div id="details" class="row"></div><div id="digest" class="hash"></div>');let p=$('preview'),kind=x.kind;
 if((kind==='image'&&/\.(jpe?g|png|gif|webp|avif|bmp)$/i.test(f.name)&&f.size<33554432)||kind==='music'||kind==='video'){let media=document.createElement(kind==='image'?'img':kind==='music'?'audio':'video');media.controls=true;media.preload='metadata';media.onerror=()=>p.textContent='Ce format ne peut pas être lu ici.';media.src=objectURL=URL.createObjectURL(f);p.append(media)}
 else if(/\.(txt|log|csv|json|md|js|ts|css|html|py|xml|ini|yml|cs|sql|srt)$/i.test(f.name)){let pre=document.createElement('pre');p.append(pre);pre.textContent=await f.slice(0,32000).text()+(f.size>32000?'\n[…]':'')}else p.textContent='Aperçu limité aux propriétés pour ce fichier.';
-if(!p.isConnected)return;if(x.mobile){$('details').append(btn('share','Partager',()=>shareGroup([x])),btn('mail','E-mail',()=>{$('modal').close();mailForm([f])},'primary'));return}if(x.analysis){$('details').append(btn('folder','Lier le dossier pour modifier',()=>{$('modal').close();pick()}))}if(!x.analysis)$('details').append(action('share','Partager',()=>{$('modal').close();shareGroup([x])}),action('trash','Supprimer',()=>{$('modal').close();confirmFiles([x],'trash')}));$('details').append(btn('download','Récupérer',()=>{$('modal').close();if(x.analysis)showDirectoryPicker({mode:'readwrite'}).then(d=>enqueue([x.h],d,true)).catch(fail);else get(x)},'primary'));if(f.size<=134217728)$('details').append(btn('file','SHA-256',async()=>{let t=$('digest');try{t.textContent=await hash(f)}catch(e){fail(e)}}))}catch(e){fail(e)}}
+if(!p.isConnected)return;extraPreview50(f,p);if(x.mobile){$('details').append(btn('share','Partager',()=>shareGroup([x])),btn('mail','E-mail',()=>{$('modal').close();mailForm([f])},'primary'));return}if(x.analysis){$('details').append(btn('folder','Lier le dossier pour modifier',()=>{$('modal').close();pick()}))}if(!x.analysis)$('details').append(action('share','Partager',()=>{$('modal').close();shareGroup([x])}),action('trash','Supprimer',()=>{$('modal').close();confirmFiles([x],'trash')}));$('details').append(btn('download','Récupérer',()=>{$('modal').close();if(x.analysis)showDirectoryPicker({mode:'readwrite'}).then(d=>enqueue([x.h],d,true)).catch(fail);else get(x)},'primary'));if(f.size<=134217728)$('details').append(btn('file','SHA-256',async()=>{let t=$('digest');try{t.textContent=await hash(f)}catch(e){fail(e)}}))}catch(e){fail(e)}}
 $('close').onclick=()=>$('modal').close();$('modal').onclose=()=>{if($('modal').open){if(objectURL){URL.revokeObjectURL(objectURL);objectURL=''}return;}if(objectURL)URL.revokeObjectURL(objectURL);objectURL='';$('body').replaceChildren()};
 $('night').innerHTML=icon('moon');$('night').onclick=()=>{document.body.classList.toggle('dark');localStorage.night=document.body.classList.contains('dark')};if(localStorage.night==='true')document.body.classList.add('dark');
 document.addEventListener('click',e=>{if(e.target.closest('.how'))help()});document.addEventListener('keydown',e=>{if(e.ctrlKey&&e.key.toLowerCase()==='k'&&!$('q').disabled){e.preventDefault();$('q').focus()}});
